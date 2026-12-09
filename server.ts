@@ -10,7 +10,6 @@ import { format as formatLog } from 'node:util';
 import dotenv from 'dotenv';
 import express from 'express';
 import nodemailer from 'nodemailer';
-import { createServer as createViteServer } from 'vite';
 import {
   buildSmtpDebuggingClues,
   buildSmtpTransportSecurityOptions,
@@ -2035,7 +2034,7 @@ async function runSmtpSocketDiagnostics(input: {
   };
 }
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
   app.use(express.urlencoded({ extended: true, limit: '25mb' }));
@@ -2981,8 +2980,16 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+export const app = createApiApp();
+export default app;
+
+export async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -3002,4 +3009,15 @@ async function startServer() {
   });
 }
 
-startServer();
+const isDirectExecution = (() => {
+  if (process.env.VERCEL || !process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
+
+if (isDirectExecution) {
+  startServer();
+}
