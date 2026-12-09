@@ -703,7 +703,7 @@ export default function App() {
       body: ctx.body,
       attachmentName: ctx.attachPdf ? ctx.attachmentNames[0] || ctx.attachmentName : undefined,
       attachmentNames: ctx.attachPdf ? ctx.attachmentNames : [],
-      status: ctx.deliveryChannel === 'smtp' ? 'Sent' : 'Delivered',
+      status: ctx.deliveryChannel === 'smtp' || ctx.deliveryChannel === 'gmail_api' ? 'Sent' : 'Delivered',
       deliveryChannel: ctx.deliveryChannel,
       smtpMessageId: ctx.smtpMessageId,
       smtpHost: ctx.smtpHost,

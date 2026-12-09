@@ -15,6 +15,7 @@ import {
   FolderOpen,
   HardDrive,
   Loader2,
+  LogOut,
   Mail,
   Paperclip,
   Search,
@@ -23,6 +24,15 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import {
+  getGmailAuthState,
+  GmailAuthExpiredError,
+  sendEmailViaGmailApi,
+  signInWithGoogleForGmail,
+  signOutGmail,
+  subscribeGmailAuth,
+  type GmailAuthState,
+} from '../services/gmailOAuth';
 import {
   buildGmailComposeUrl,
   buildMailtoFallbackHref,
@@ -38,6 +48,7 @@ import {
 } from '../services/smtpApi';
 import type { EmailEntityType, VirtualDocumentFile } from '../types/erp';
 import { formatFileBytes } from '../utils/virtualFileSystem';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export interface EmailComposeContext {
   projectId: string;
@@ -60,7 +71,7 @@ export interface EmailComposeContext {
 export interface DispatchedEmailPayload extends EmailComposeContext {
   attachPdf: boolean;
   attachmentNames: string[];
-  deliveryChannel: 'smtp' | 'erp_log';
+  deliveryChannel: 'gmail_api' | 'smtp' | 'erp_log';
   smtpMessageId?: string;
   smtpHost?: string;
   fromEmailUsed?: string;
@@ -108,6 +119,11 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   const [clientOnlyFilter, setClientOnlyFilter] = useState(false);
   const [fsQuery, setFsQuery] = useState('');
 
+  // Delivery channel switcher & Google Gmail Sign-In state (in-memory token only)
+  const [deliveryMode, setDeliveryMode] = useState<'gmail_api' | 'smtp'>('gmail_api');
+  const [gmailAuth, setGmailAuth] = useState<GmailAuthState>(() => getGmailAuthState());
+  const [gmailSigningIn, setGmailSigningIn] = useState(false);
+
   // SMTP Status & Quick Configuration state
   const [smtpStatus, setSmtpStatus] = useState<SmtpStatusDto | null>(null);
   const [smtpLoading, setSmtpLoading] = useState(false);
@@ -133,12 +149,18 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   const [isStaticPreviewError, setIsStaticPreviewError] = useState(false);
   const [staticHostDetected, setStaticHostDetected] = useState(false);
   const [sentResult, setSentResult] = useState<{
-    channel: 'smtp' | 'erp_log';
+    channel: 'gmail_api' | 'smtp' | 'erp_log';
     messageId?: string;
     smtpHost?: string;
     fromEmail: string;
     toEmail: string;
   } | null>(null);
+
+  useEffect(() => {
+    return subscribeGmailAuth((state) => {
+      setGmailAuth(state);
+    });
+  }, []);
 
   useEffect(() => {
     if (!context) return;
@@ -275,17 +297,21 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   }, [vaultFiles, activeFolder, clientOnlyFilter, context?.clientId, fsQuery]);
 
   const activeSendingEmail =
-    (smtpStatus?.configured ? smtpStatus.fromEmail : '') ||
-    smtpFromEmail.trim() ||
-    smtpUser.trim() ||
-    DEFAULT_SENDING_EMAIL ||
-    senderEmail;
+    deliveryMode === 'gmail_api' && gmailAuth.connected && gmailAuth.email
+      ? gmailAuth.email
+      : (smtpStatus?.configured ? smtpStatus.fromEmail : '') ||
+        smtpFromEmail.trim() ||
+        smtpUser.trim() ||
+        DEFAULT_SENDING_EMAIL ||
+        senderEmail;
 
   const activeSendingName =
-    (smtpStatus?.configured ? smtpStatus.fromName : '') ||
-    smtpFromName.trim() ||
-    senderName ||
-    'Vinshar Facility Management ERP';
+    deliveryMode === 'gmail_api' && gmailAuth.connected && gmailAuth.displayName
+      ? gmailAuth.displayName
+      : (smtpStatus?.configured ? smtpStatus.fromName : '') ||
+        smtpFromName.trim() ||
+        senderName ||
+        'Vinshar Facility Management ERP';
 
   const placeholderVariables = useMemo<Record<string, string>>(() => {
     const docTypeLabel =
@@ -403,6 +429,31 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     );
   };
 
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    setErrorHint(null);
+    setErrorClues([]);
+    setIsStaticPreviewError(false);
+    setGmailSigningIn(true);
+    try {
+      await signInWithGoogleForGmail();
+      setDeliveryMode('gmail_api');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in with Google.');
+    } finally {
+      setGmailSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    setErrorMsg(null);
+    try {
+      await signOutGmail();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign out of Google.');
+    }
+  };
+
   const applySmtpPreset = (preset: 'gmail' | 'office365' | 'zoho') => {
     if (preset === 'gmail') {
       setSmtpHost('smtp.gmail.com');
@@ -507,7 +558,23 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
 
   const triggerReviewBeforeSend = async () => {
     setErrorMsg(null);
+    setErrorHint(null);
+    setErrorClues([]);
+    setIsStaticPreviewError(false);
     if (!validateFields()) return;
+
+    if (deliveryMode === 'gmail_api') {
+      if (!gmailAuth.connected) {
+        setPreviewStep(false);
+        setErrorMsg(
+          'Please click "Sign in with Google" above to connect your Gmail account before sending.'
+        );
+        return;
+      }
+      setPreviewStep(false);
+      setConfirmStep(true);
+      return;
+    }
 
     const hasInlineCredentials = Boolean(
       smtpHost.trim() &&
@@ -520,7 +587,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         setPreviewStep(false);
         setSmtpConfigOpen(true);
         setErrorMsg(
-          'Enter your SMTP Username / Email and Password / App Password in the SMTP Server Settings section above before sending.'
+          'Enter your SMTP Username / Email and Password / App Password in the SMTP Server Settings section above, or switch to Direct Gmail (Google Sign-In).'
         );
         return;
       }
@@ -572,6 +639,73 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   const handleReviewBeforeSend = async (e: React.FormEvent) => {
     e.preventDefault();
     await triggerReviewBeforeSend();
+  };
+
+  const handleConfirmSendGmail = async () => {
+    setErrorMsg(null);
+    setErrorHint(null);
+    setErrorClues([]);
+    setIsSending(true);
+    try {
+      const attachments: SmtpAttachmentInput[] = [];
+      for (const file of resolvedSelectedFiles) {
+        if (file.buildBlob) {
+          attachments.push({
+            filename: file.filename,
+            blob: file.buildBlob(),
+            contentType: 'application/pdf',
+          });
+        }
+      }
+
+      const finalSubject = renderedSubject.rendered.trim();
+      const finalBody = renderedBody.rendered.trim();
+
+      const result = await sendEmailViaGmailApi({
+        to: toEmail.trim(),
+        cc: ccEmails.trim() || undefined,
+        subject: finalSubject,
+        body: finalBody,
+        fromName: activeSendingName,
+        attachments,
+      });
+
+      const names = resolvedSelectedFiles.map((f) => f.filename);
+      onSend({
+        ...context,
+        toEmail: toEmail.trim(),
+        ccEmails: ccEmails.trim(),
+        subject: finalSubject,
+        body: finalBody,
+        attachmentName: names[0],
+        attachmentNames: names,
+        attachPdf: names.length > 0,
+        deliveryChannel: 'gmail_api',
+        smtpMessageId: result.messageId,
+        smtpHost: result.provider,
+        fromEmailUsed: result.fromEmail,
+      });
+
+      setSentResult({
+        channel: 'gmail_api',
+        messageId: result.messageId,
+        smtpHost: result.provider,
+        fromEmail: result.fromEmail,
+        toEmail: toEmail.trim(),
+      });
+      setConfirmStep(false);
+      setPreviewStep(false);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to send email through Gmail.'
+      );
+      if (err instanceof GmailAuthExpiredError) {
+        setErrorHint('Click "Sign in with Google" to reconnect your Gmail account and retry.');
+      }
+      setConfirmStep(false);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleConfirmSendSmtp = async () => {
@@ -685,7 +819,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                   : context.entityType === 'invoice'
                   ? 'Tax Invoice'
                   : 'Project Communication'}{' '}
-                via SMTP
+                via {deliveryMode === 'gmail_api' ? 'Gmail' : 'SMTP'}
               </h2>
               <p className="text-[11px] text-slate-300">
                 {context.entityReference} · {context.clientName}
@@ -706,28 +840,38 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           <div className="p-6 space-y-4">
             <div
               className={`flex items-start gap-3 rounded-lg border p-4 ${
-                sentResult.channel === 'smtp'
+                sentResult.channel === 'smtp' || sentResult.channel === 'gmail_api'
                   ? 'border-emerald-200 bg-[#E8F5EE]'
                   : 'border-amber-200 bg-amber-50'
               }`}
             >
               <CheckCircle2
                 className={`h-5 w-5 shrink-0 mt-0.5 ${
-                  sentResult.channel === 'smtp' ? 'text-emerald-700' : 'text-amber-700'
+                  sentResult.channel === 'smtp' || sentResult.channel === 'gmail_api'
+                    ? 'text-emerald-700'
+                    : 'text-amber-700'
                 }`}
               />
               <div
                 className={`text-xs ${
-                  sentResult.channel === 'smtp' ? 'text-emerald-900' : 'text-amber-900'
+                  sentResult.channel === 'smtp' || sentResult.channel === 'gmail_api'
+                    ? 'text-emerald-900'
+                    : 'text-amber-900'
                 }`}
               >
                 <div className="font-semibold text-sm">
-                  {sentResult.channel === 'smtp'
+                  {sentResult.channel === 'gmail_api'
+                    ? 'Email Sent via Gmail & Saved to ERP Log'
+                    : sentResult.channel === 'smtp'
                     ? 'Email Sent via SMTP & Saved to ERP Log'
-                    : 'Saved to Internal ERP Log Only (Not Sent via SMTP)'}
+                    : 'Saved to Internal ERP Log Only (Not Sent Externally)'}
                 </div>
                 <p className="mt-1">
-                  {sentResult.channel === 'smtp' ? 'Delivered via SMTP to ' : 'Logged for '}
+                  {sentResult.channel === 'gmail_api'
+                    ? 'Delivered directly from Gmail to '
+                    : sentResult.channel === 'smtp'
+                    ? 'Delivered via SMTP to '
+                    : 'Logged for '}
                   <span className="font-mono font-semibold">{sentResult.toEmail}</span> from{' '}
                   <span className="font-mono">{sentResult.fromEmail}</span>
                   {resolvedSelectedFiles.length > 0
@@ -739,7 +883,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 </p>
                 {sentResult.messageId && (
                   <p className="mt-1 font-mono text-[11px] text-emerald-800">
-                    SMTP Server: {sentResult.smtpHost} · Message ID: {sentResult.messageId}
+                    {sentResult.channel === 'gmail_api' ? 'Gmail' : `SMTP Server: ${sentResult.smtpHost}`} · Message ID: {sentResult.messageId}
                   </p>
                 )}
                 <p className="mt-1 text-[11px] opacity-90">
@@ -895,7 +1039,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
-                {!smtpStatus?.configured && (
+                {(!smtpStatus?.configured && deliveryMode === 'smtp') && (
                   <button
                     type="button"
                     onClick={handleSaveErpLogOnly}
@@ -918,25 +1062,37 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                   <Mail className="h-3.5 w-3.5 text-rose-700" />
                   Open in Gmail
                 </a>
-                {!staticHostDetected && (
+                {deliveryMode === 'gmail_api' ? (
                   <button
                     type="button"
-                    disabled={verifyingBeforeReview || isSending}
+                    disabled={isSending}
                     onClick={() => void triggerReviewBeforeSend()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
-                    {verifyingBeforeReview ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Verifying SMTP...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-3.5 w-3.5" />
-                        Proceed to Send via SMTP
-                      </>
-                    )}
+                    <Send className="h-3.5 w-3.5" />
+                    Proceed to Send via Gmail
                   </button>
+                ) : (
+                  !staticHostDetected && (
+                    <button
+                      type="button"
+                      disabled={verifyingBeforeReview || isSending}
+                      onClick={() => void triggerReviewBeforeSend()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      {verifyingBeforeReview ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Verifying SMTP...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          Proceed to Send via SMTP
+                        </>
+                      )}
+                    </button>
+                  )
                 )}
               </div>
             </div>
@@ -946,22 +1102,46 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
             <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50/70 p-4">
               <ShieldCheck className="h-5 w-5 text-[#2463EB] shrink-0 mt-0.5" />
               <div className="text-xs text-[#14263D]">
-                <div className="font-bold text-sm">Confirm Live SMTP Email Dispatch</div>
+                <div className="font-bold text-sm">
+                  {deliveryMode === 'gmail_api'
+                    ? 'Confirm Live Gmail Email Dispatch'
+                    : 'Confirm Live SMTP Email Dispatch'}
+                </div>
                 <p className="mt-0.5 text-slate-600">
-                  This message will be transmitted over SMTP through{' '}
-                  <span className="font-mono font-semibold text-[#14263D]">
-                    {smtpStatus?.host}:{smtpStatus?.port}
-                  </span>{' '}
-                  to the recipient&apos;s mail server.
+                  {deliveryMode === 'gmail_api' ? (
+                    <>
+                      This email
+                      {resolvedSelectedFiles.length > 0
+                        ? ` and ${resolvedSelectedFiles.length} PDF attachment${resolvedSelectedFiles.length === 1 ? '' : 's'}`
+                        : ''}{' '}
+                      will be sent directly from your connected Gmail account{' '}
+                      <span className="font-mono font-semibold text-[#14263D]">
+                        {gmailAuth.email || activeSendingEmail}
+                      </span>{' '}
+                      to <span className="font-mono font-semibold text-[#14263D]">{toEmail.trim()}</span>.
+                    </>
+                  ) : (
+                    <>
+                      This message will be transmitted over SMTP through{' '}
+                      <span className="font-mono font-semibold text-[#14263D]">
+                        {smtpStatus?.host}:{smtpStatus?.port}
+                      </span>{' '}
+                      to the recipient&apos;s mail server.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="rounded-lg border border-slate-200 bg-[#F3F6FA]/60 p-4 space-y-2 text-xs">
               <div className="grid grid-cols-[100px_1fr] gap-2">
-                <span className="font-semibold text-slate-500">SMTP Host</span>
+                <span className="font-semibold text-slate-500">
+                  {deliveryMode === 'gmail_api' ? 'Channel' : 'SMTP Host'}
+                </span>
                 <span className="font-mono text-[#14263D]">
-                  {smtpStatus?.host}:{smtpStatus?.port} ({smtpStatus?.secure ? 'SSL/TLS' : 'STARTTLS'})
+                  {deliveryMode === 'gmail_api'
+                    ? 'Google Gmail (Direct Account Dispatch)'
+                    : `${smtpStatus?.host}:${smtpStatus?.port} (${smtpStatus?.secure ? 'SSL/TLS' : 'STARTTLS'})`}
                 </span>
               </div>
               <div className="grid grid-cols-[100px_1fr] gap-2">
@@ -1031,23 +1211,23 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Edit
+                Cancel / Back to Edit
               </button>
               <button
                 type="button"
                 disabled={isSending}
-                onClick={handleConfirmSendSmtp}
+                onClick={deliveryMode === 'gmail_api' ? handleConfirmSendGmail : handleConfirmSendSmtp}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {isSending ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Sending via SMTP...
+                    {deliveryMode === 'gmail_api' ? 'Sending via Gmail...' : 'Sending via SMTP...'}
                   </>
                 ) : (
                   <>
                     <Send className="h-3.5 w-3.5" />
-                    Confirm & Send via SMTP
+                    {deliveryMode === 'gmail_api' ? 'Confirm & Send via Gmail' : 'Confirm & Send via SMTP'}
                   </>
                 )}
               </button>
@@ -1055,7 +1235,107 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleReviewBeforeSend} className="p-5 space-y-3.5 overflow-y-auto">
-            {/* Live SMTP Server Connection Status + Inline Setup */}
+            {/* Delivery Channel Switcher: Direct Gmail (Google Sign-In) vs SMTP Mail Server */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F3F6FA] p-1.5">
+              <div className="flex items-center gap-1 flex-1 min-w-[240px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeliveryMode('gmail_api');
+                    setErrorMsg(null);
+                  }}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    deliveryMode === 'gmail_api'
+                      ? 'bg-[#14263D] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white/70 hover:text-[#14263D]'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  <span>Direct Gmail (Google Sign-In)</span>
+                  {gmailAuth.connected && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeliveryMode('smtp');
+                    setErrorMsg(null);
+                  }}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    deliveryMode === 'smtp'
+                      ? 'bg-[#14263D] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white/70 hover:text-[#14263D]'
+                  }`}
+                >
+                  <Server className="h-3.5 w-3.5" />
+                  <span>SMTP Server</span>
+                  {smtpStatus?.configured && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {deliveryMode === 'gmail_api' ? (
+              <div
+                className={`rounded-lg border px-4 py-3 ${
+                  gmailAuth.connected
+                    ? 'border-emerald-200 bg-[#E8F5EE]/75'
+                    : 'border-blue-200 bg-blue-50/60'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#14263D]">
+                      {gmailAuth.connected ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+                      ) : (
+                        <Mail className="h-4 w-4 text-[#2463EB] shrink-0" />
+                      )}
+                      {gmailAuth.connected
+                        ? `Gmail Connected · ${gmailAuth.email}`
+                        : 'Send Directly from Your Gmail Account (No App Password Needed)'}
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      {gmailAuth.connected
+                        ? 'Emails and attached PDFs will be delivered directly from your Google account and logged in ERP Project Emails.'
+                        : 'Sign in with Google once to send invoices, proposals, and PDF attachments straight from Gmail.'}
+                    </p>
+                  </div>
+
+                  {gmailAuth.connected ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={gmailSigningIn}
+                        onClick={handleGoogleSignIn}
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14263D] hover:bg-slate-50"
+                      >
+                        Switch Account
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleGoogleSignOut}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
+                      >
+                        <LogOut className="h-3 w-3" />
+                        Sign out
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="shrink-0">
+                      <GoogleSignInButton
+                        onClick={handleGoogleSignIn}
+                        loading={gmailSigningIn}
+                        compact
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+            // Live SMTP Server Connection Status + Inline Setup
             <div
               className={`rounded-lg border px-3.5 py-2.5 space-y-2.5 ${
                 smtpStatus?.configured
@@ -1077,6 +1357,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                       ? 'Static Frontend Mode · Direct Gmail Recommended'
                       : smtpStatus?.configured
                       ? `SMTP Ready · ${smtpStatus.host}:${smtpStatus.port} (${smtpStatus.fromEmail})`
+                      : smtpHost.trim() && smtpUser.trim().includes('@') && !smtpStatus?.hasPassword
+                      ? `SMTP App Password Required · ${smtpHost}:${smtpPort}`
                       : 'SMTP Server Not Configured'}
                   </div>
                   <p className="text-[11px] text-slate-600 mt-0.5">
@@ -1084,6 +1366,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                       ? 'This URL serves static frontend files without the Node.js Express SMTP backend (`server.ts`). Click "Open in Gmail" below to send immediately via Gmail Web, or open the Development App URL / run `npm run dev` for server-side SMTP.'
                       : smtpStatus?.configured
                       ? 'Emails and attached PDFs will be delivered via your configured SMTP relay.'
+                      : smtpHost.trim() && smtpUser.trim().includes('@') && !smtpStatus?.hasPassword
+                      ? `Host, port, and username (${smtpUser.trim()}) are ready. Enter the 16-character Google App Password below and click "Verify & Save SMTP" (or set SMTP_PASS in environment variables).`
                       : 'Configure your SMTP host, port, username, and password/app password to send real emails.'}
                   </p>
                 </div>
@@ -1297,7 +1581,16 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-[10px] text-slate-500">
-                      For Gmail SMTP, enable 2FA and use a 16-character Google App Password.
+                      For Gmail SMTP, enable 2-Step Verification and generate a 16-character App Password at{' '}
+                      <a
+                        href="https://myaccount.google.com/apppasswords"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#2463EB] underline hover:text-blue-800"
+                      >
+                        myaccount.google.com/apppasswords
+                      </a>
+                      .
                     </span>
                     <button
                       type="button"
@@ -1321,6 +1614,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 </div>
               )}
             </div>
+            )}
 
             {errorMsg && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
@@ -1675,7 +1969,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                   <Eye className="h-3.5 w-3.5" />
                   Preview
                 </button>
-                {!smtpStatus?.configured && (
+                {(!smtpStatus?.configured && deliveryMode === 'smtp') && (
                   <button
                     type="button"
                     onClick={handleSaveErpLogOnly}
@@ -1698,24 +1992,43 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                   <Mail className="h-3.5 w-3.5 text-rose-700" />
                   Open in Gmail
                 </a>
-                {!staticHostDetected && (
-                  <button
-                    type="submit"
-                    disabled={verifyingBeforeReview || smtpSaving || smtpLoading}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-                  >
-                    {verifyingBeforeReview ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Verifying SMTP...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-3.5 w-3.5" />
-                        Review & Send via SMTP
-                      </>
-                    )}
-                  </button>
+                {deliveryMode === 'gmail_api' ? (
+                  gmailAuth.connected ? (
+                    <button
+                      type="submit"
+                      disabled={isSending}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Review & Send via Gmail
+                    </button>
+                  ) : (
+                    <GoogleSignInButton
+                      onClick={handleGoogleSignIn}
+                      loading={gmailSigningIn}
+                      compact
+                    />
+                  )
+                ) : (
+                  !staticHostDetected && (
+                    <button
+                      type="submit"
+                      disabled={verifyingBeforeReview || smtpSaving || smtpLoading}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      {verifyingBeforeReview ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Verifying SMTP...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          Review & Send via SMTP
+                        </>
+                      )}
+                    </button>
+                  )
                 )}
               </div>
             </div>

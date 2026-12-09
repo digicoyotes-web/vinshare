@@ -385,7 +385,7 @@ export interface ProjectEmailRecord {
   attachmentName?: string;
   attachmentNames?: string[];
   status: 'Sent' | 'Delivered' | 'Opened' | 'Replied';
-  deliveryChannel?: 'smtp' | 'erp_log';
+  deliveryChannel?: 'gmail_api' | 'smtp' | 'erp_log';
   smtpMessageId?: string;
   smtpHost?: string;
   sentAt: string;
