@@ -120,6 +120,15 @@ export const ProjectsHandoverView: React.FC<ProjectsHandoverViewProps> = ({
       subject: `Project Handover & Operations Status · ${active.code} (${active.siteName})`,
       body: `Dear ${activeClient?.contactPerson || 'Team'},\n\nPlease find the latest handover & mobilization dossier for ${active.code} (${active.siteName}).\n\nProject Summary:\n- Current Status: ${active.closingStatus}\n- Handover Checks Completed: ${completedCount} / ${active.checklist.length}\n- Approved Manpower: ${active.approvedManpower} staff\n- Operations Lead: ${active.opsManager}\n- Monthly Billing Base: ${formatInrFull(active.monthlyBilling)}\n\nPlease reply to this thread for any site onboarding or compliance coordination.\n\nRegards,\nProject Delivery & Operations\nFacility Management ERP`,
       attachmentName: projectPdfName,
+      templateVariables: {
+        amount: formatInrFull(active.monthlyBilling),
+        totalAmount: formatInrFull(active.monthlyBilling),
+        monthlyBilling: formatInrFull(active.monthlyBilling),
+        annualValue: formatInrFull(active.annualValue),
+        siteName: active.siteName,
+        closingStatus: active.closingStatus,
+        contactPerson: activeClient?.contactPerson || 'Team',
+      },
       onDownloadPdf: handleDownloadProjectPdf,
       buildAttachmentBlob: () => buildPdfBlob(buildProjectPdfSpec()),
     });

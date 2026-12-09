@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinshar Integrated Services Pvt. Ltd. | Site Survey Report</title>
+
+  <!-- Custom Vinshar SVG Favicon (No Lovable Favicon) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23ffffff'/%3E%3Cpath d='M12 22 L50 62 L88 22 C93 28 93 40 86 48 L50 86 L14 48 C7 40 7 28 12 22 Z' fill='%23222E3B'/%3E%3Cpolygon points='50,14 68,34 50,54 32,34' fill='%23FFA500'/%3E%3C/svg%3E"
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Image Fallback Handler defined early in <head> so it always runs on image error -->
+  <script>
+    function handleImgFallback(img, labelText, backupUrl) {
+      if (backupUrl && !img.dataset.triedBackup) {
+        img.dataset.triedBackup = "1";
+        img.src = backupUrl;
+        return;
+      }
+      img.onerror = null;
+      const safeLabel = encodeURIComponent(labelText || "Facility Inspection");
+      img.src =
+        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 560'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231A2430'/%3E%3Cstop offset='100%25' stop-color='%232C3B4E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='900' height='560' fill='url(%23g)'/%3E%3Crect x='28' y='28' width='844' height='504' rx='16' fill='none' stroke='%23B8D900' stroke-width='2' stroke-opacity='0.5'/%3E%3Ctext x='450' y='255' text-anchor='middle' fill='%23FFFFFF' font-family='sans-serif' font-size='26' font-weight='700' letter-spacing='2'%3EVINSHAR INTEGRATED SERVICES%3C/text%3E%3Ctext x='450' y='302' text-anchor='middle' fill='%23FFB800' font-family='sans-serif' font-size='20' font-weight='600'%3E" +
+        safeLabel +
+        "%3C/text%3E%3C/svg%3E";
+    }
+  </script>
+
+  <style>
+    :root {
+      --vinshar-slate: #1b2634;
+      --vinshar-slate-2: #283648;
+      --vinshar-red: #8e0d0d;
+      --vinshar-amber: #f59e0b;
+      --vinshar-lime: #a9d600;
+      --bg-page: #eef2f6;
+      --bg-card: #ffffff;
+      --border: #d5dde7;
+      --border-light: #e7ecf2;
+      --text-main: #0f172a;
+      --text-muted: #526071;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -12px rgba(15, 23, 42, 0.08);
+      --radius-lg: 16px;
+      --radius-md: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(169, 214, 0, 0.08), transparent 38%),
+        radial-gradient(circle at top left, rgba(142, 13, 13, 0.05), transparent 34%),
+        var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Executive Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 120;
+      background: rgba(20, 29, 40, 0.94);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      padding: 11px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid var(--vinshar-lime);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--vinshar-amber);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+    }
+
+    .save-badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(169, 214, 0, 0.16);
+      color: #e2ff7a;
+      border: 1px solid rgba(169, 214, 0, 0.35);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--vinshar-lime);
+      color: var(--vinshar-slate);
+      box-shadow: 0 2px 8px rgba(169, 214, 0, 0.3);
+    }
+    .btn-primary:hover {
+      background: #bcf000;
+      transform: translateY(-1px);
+    }
+
+    .btn-amber {
+      background: var(--vinshar-amber);
+      color: #111827;
+    }
+    .btn-amber:hover {
+      background: #fbbf24;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .btn-outline:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: rgba(185, 28, 28, 0.22);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .btn-danger:hover {
+      background: #b91c1c;
+      color: #fff;
+    }
+
+    /* Main Grid Layout */
+    .layout {
+      max-width: 1360px;
+      margin: 26px auto;
+      padding: 0 20px 56px;
+      display: grid;
+      grid-template-columns: 265px 1fr;
+      gap: 26px;
+      align-items: start;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      position: sticky;
+      top: 76px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+
+    .sidebar-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 800;
+      margin: 0 0 12px;
+      padding-left: 4px;
+    }
+
+    .nav-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.81rem;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+
+    .nav-link:hover {
+      background: #f1f5f9;
+      color: var(--vinshar-slate);
+    }
+
+    .nav-link.active {
+      background: linear-gradient(90deg, rgba(27, 38, 52, 0.08), rgba(27, 38, 52, 0.02));
+      color: var(--vinshar-slate);
+      font-weight: 700;
+      box-shadow: inset 3px 0 0 var(--vinshar-red);
+    }
+
+    .nav-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: var(--vinshar-slate);
+      font-size: 0.71rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.16s ease;
+    }
+
+    .nav-link.active .nav-num {
+      background: var(--vinshar-slate);
+      color: #fff;
+    }
+
+    .sidebar-score-box {
+      margin-top: 18px;
+      padding: 16px 14px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #1b2634 0%, #2a3b50 100%);
+      color: #fff;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.45);
+    }
+
+    .sidebar-score-box .label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .sidebar-score-box .value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin: 4px 0 6px;
+      color: var(--vinshar-lime);
+    }
+
+    .sidebar-score-box .rating {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+    }
+
+    /* Report Sheet & Cards */
+    .report-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      box-shadow: var(--shadow-card);
+      scroll-margin-top: 80px;
+    }
+
+    /* Executive Cover Card */
+    .report-header {
+      border-top: 5px solid var(--vinshar-red);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+    }
+
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .brand-logo-wrap {
+      max-width: 430px;
+      width: 100%;
+    }
+
+    .brand-meta {
+      text-align: right;
+    }
+
+    .doc-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--vinshar-red);
+      background: rgba(142, 13, 13, 0.08);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .brand-meta h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+      letter-spacing: 0.02em;
+    }
+
+    .brand-meta p {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .service-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 0 18px;
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--vinshar-slate);
+    }
+
+    .pill.accent {
+      background: var(--vinshar-slate);
+      color: #fff;
+      border-color: var(--vinshar-slate);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Executive Live KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .kpi-card {
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 13px 15px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      border-left: 4px solid var(--vinshar-slate);
+    }
+
+    .kpi-card.amber { border-left-color: var(--vinshar-amber); }
+    .kpi-card.lime { border-left-color: var(--vinshar-lime); }
+    .kpi-card.red { border-left-color: var(--vinshar-red); }
+
+    .kpi-title {
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+    }
+
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-badge {
+      background: linear-gradient(135deg, var(--vinshar-red), #b91c1c);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 7px;
+      box-shadow: 0 2px 6px rgba(142, 13, 13, 0.22);
+    }
+
+    .sub-heading {
+      margin: 24px 0 12px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .sub-heading::before {
+      content: "";
+      width: 4px;
+      height: 17px;
+      background: var(--vinshar-lime);
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* Premium Photo Gallery Strip */
+    .photo-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .photo-card {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #1b2634;
+      aspect-ratio: 16 / 10;
+      box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.22);
+    }
+
+    .photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .photo-card:hover img {
+      transform: scale(1.05);
+    }
+
+    .photo-caption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 26px 12px 10px;
+      background: linear-gradient(transparent, rgba(15, 23, 42, 0.88));
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .photo-swap-btn {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .photo-card:hover .photo-swap-btn {
+      opacity: 1;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    thead th {
+      background: var(--vinshar-slate);
+      color: #fff;
+      text-align: left;
+      padding: 11px 12px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 9px 11px;
+      border-top: 1px solid var(--border-light);
+      vertical-align: middle;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #f9fbfd;
+    }
+
+    tbody tr:hover {
+      background: #f3f6fa;
+    }
+
+    tbody tr.total-row {
+      background: #eef3f9 !important;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+      border-top: 2px solid var(--border);
+    }
+
+    td.sr-col {
+      width: 54px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Inputs & Color-coded Status Selects */
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 0.83rem;
+      color: var(--text-main);
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--vinshar-slate);
+      box-shadow: 0 0 0 3px rgba(27, 38, 52, 0.12);
+    }
+
+    input[type="number"] {
+      text-align: center;
+      min-width: 72px;
+      font-weight: 600;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    select.tone-good { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+    select.tone-fair { background: #eff6ff; border-color: #93c5fd; color: #1e40af; font-weight: 600; }
+    select.tone-warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; font-weight: 600; }
+    select.tone-bad  { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: 600; }
+
+    .calc-cell {
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .gap-negative { color: var(--danger); }
+    .gap-positive { color: var(--success); }
+    .gap-zero { color: var(--text-muted); }
+
+    /* Score Progress Bar */
+    .score-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .score-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.25s ease;
+      background: var(--vinshar-slate);
+    }
+
+    /* Technical Docs Grid */
+    .doc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
+      gap: 10px;
+    }
+
+    .doc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--vinshar-slate);
+    }
+
+    .doc-item select {
+      width: 138px;
+      flex-shrink: 0;
+    }
+
+    /* Assessment Criteria */
+    .criteria-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .criteria-pill {
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .c-exc { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .c-good { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+    .c-sat { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .c-imp { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    /* Evidence Upload Grid */
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+      gap: 16px;
+    }
+
+    .evidence-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .evidence-box h4 {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--vinshar-slate);
+    }
+
+    .evidence-preview {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1b2634;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .evidence-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .evidence-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .file-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 6px;
+      background: var(--vinshar-slate);
+      color: #fff;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .file-label:hover {
+      background: var(--vinshar-slate-2);
+    }
+
+    .file-input-hidden {
+      display: none;
+    }
+
+    /* Remarks & Signatures */
+    .remarks-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .sig-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .sig-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sig-box h4 {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--vinshar-slate);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sig-line {
+      height: 46px;
+      border-bottom: 1px dashed #64748b;
+      display: flex;
+      align-items: flex-end;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      padding-bottom: 4px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 16px 0 8px;
+    }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        max-height: none;
+      }
+      .brand-meta {
+        text-align: left;
+      }
+    }
+
+    /* Print / Save PDF */
+    @media print {
+      body {
+        background: #fff;
+      }
+      .topbar,
+      .sidebar,
+      .no-print,
+      .file-label,
+      .btn-remove-img,
+      .photo-swap-btn {
+        display: none !important;
+      }
+      .layout {
+        display: block;
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      .card {
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        break-inside: avoid-page;
+        margin-bottom: 16px;
+        padding: 16px;
+      }
+      .photo-strip,
+      .evidence-grid {
+        break-inside: avoid;
+      }
+      input,
+      select,
+      textarea {
+        border: 1px solid #cbd5e1;
+        background: #fff !important;
+      }
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Control Bar -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <span class="brand-dot"></span>
+      <span>VINSHAR INTEGRATED SERVICES PVT. LTD.</span>
+      <span class="save-badge" id="saveStatus">Auto-saved locally</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-amber" type="button" onclick="loadSampleData()">Fill Sample Data</button>
+      <button class="btn btn-outline" type="button" onclick="exportJSON()">Export JSON</button>
+      <label class="btn btn-outline" style="margin:0;">
+        Import JSON
+        <input type="file" accept=".json" class="file-input-hidden" onchange="importJSON(event)" />
+      </label>
+      <button class="btn btn-danger" type="button" onclick="resetForm()">Reset</button>
+      <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Navigation -->
+    <aside class="sidebar no-print">
+      <p class="sidebar-title">Survey Sections</p>
+      <ul class="nav-list" id="navList">
+        <li><a class="nav-link active" href="#sec-1"><span class="nav-num">1</span> General Site Info</a></li>
+        <li><a class="nav-link" href="#sec-2"><span class="nav-num">2</span> HK Services</a></li>
+        <li><a class="nav-link" href="#sec-3"><span class="nav-num">3</span> Technical – MEP</a></li>
+        <li><a class="nav-link" href="#sec-4"><span class="nav-num">4</span> Club House Services</a></li>
+        <li><a class="nav-link" href="#sec-5"><span class="nav-num">5</span> Garden &amp; Landscaping</a></li>
+        <li><a class="nav-link" href="#sec-6"><span class="nav-num">6</span> Overall Manpower</a></li>
+        <li><a class="nav-link" href="#sec-7"><span class="nav-num">7</span> Machinery &amp; Tools</a></li>
+        <li><a class="nav-link" href="#sec-8"><span class="nav-num">8</span> Safety &amp; Compliance</a></li>
+        <li><a class="nav-link" href="#sec-9"><span class="nav-num">9</span> Key Observations</a></li>
+        <li><a class="nav-link" href="#sec-10"><span class="nav-num">10</span> Overall Assessment</a></li>
+        <li><a class="nav-link" href="#sec-11"><span class="nav-num">11</span> Photographic Evidence</a></li>
+        <li><a class="nav-link" href="#sec-12"><span class="nav-num">12</span> Final Remarks</a></li>
+        <li><a class="nav-link" href="#sec-13"><span class="nav-num">13</span> Approval &amp; Signatures</a></li>
+      </ul>
+
+      <div class="sidebar-score-box">
+        <div class="label">Overall Site Score</div>
+        <div class="value" id="sidebarOverallScore">0 / 100</div>
+        <div class="rating" id="sidebarOverallRating">Pending Scoring</div>
+      </div>
+    </aside>
+
+    <!-- Main Report Sheet -->
+    <main class="report-sheet" id="reportRoot">
+
+      <!-- REPORT COVER / HEADER -->
+      <section class="card report-header">
+        <div class="brand-row">
+          <!-- Crisp Inline SVG Recreation of Vinshar Logo -->
+          <div class="brand-logo-wrap">
+            <svg viewBox="0 0 680 175" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vinshar Integrated Services Pvt. Ltd. Logo" style="width:100%;height:auto;display:block;">
+              <defs>
+                <linearGradient id="amberDiamond" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FFB800" />
+                  <stop offset="100%" stop-color="#FF8C00" />
+                </linearGradient>
+              </defs>
+              <path d="M18 35 L95 112 L172 35 C184 48 184 68 170 84 L95 160 L20 84 C6 68 6 48 18 35 Z" fill="#222E3B" />
+              <polygon points="95,18 134,58 95,98 56,58" fill="#FFFFFF" />
+              <polygon points="95,24 128,58 95,92 62,58" fill="url(#amberDiamond)" />
+              <text x="200" y="96" font-family="'Cinzel', Georgia, 'Times New Roman', serif" font-size="78" font-weight="600" letter-spacing="3" fill="#8E0D0D">VINSHAR</text>
+              <rect x="200" y="108" width="465" height="6" rx="3" fill="#B8D900" />
+              <text x="203" y="143" font-family="'Cinzel', Georgia, 'Times New Roman', serif" font-size="25.5" font-weight="700" letter-spacing="1.2" fill="#222E3B">INTEGRATED SERVICES PVT. LTD.</text>
+            </svg>
+          </div>
+
+          <div class="brand-meta">
+            <span class="doc-tag">Integrated Facility Management</span>
+            <h1>SITE SURVEY REPORT</h1>
+            <p>Thane, Maharashtra • Inspection &amp; Assessment</p>
+          </div>
+        </div>
+
+        <div class="service-pills">
+          <span class="pill accent">SITE INSPECTION &amp; ASSESSMENT</span>
+          <span class="pill">HK Services</span>
+          <span class="pill">Technical / MEP</span>
+          <span class="pill">Club House</span>
+          <span class="pill">Garden Services</span>
+        </div>
+
+        <div class="meta-grid">
+          <div class="field-group">
+            <label for="metaPreparedBy">Prepared By</label>
+            <input type="text" id="metaPreparedBy" data-field="meta.preparedBy" value="Vinshar Integrated Services Pvt. Ltd." />
+          </div>
+          <div class="field-group">
+            <label for="metaLocation">Location</label>
+            <input type="text" id="metaLocation" data-field="meta.location" value="Thane, Maharashtra" />
+          </div>
+          <div class="field-group">
+            <label for="metaSurveyDate">Survey Date</label>
+            <input type="date" id="metaSurveyDate" data-field="meta.surveyDate" />
+          </div>
+          <div class="field-group">
+            <label for="metaClientName">Client / Project Name</label>
+            <input type="text" id="metaClientName" data-field="meta.clientProject" placeholder="Enter client / project name" />
+          </div>
+          <div class="field-group">
+            <label for="metaRefNo">Report Reference No.</label>
+            <input type="text" id="metaRefNo" data-field="meta.refNo" placeholder="e.g. VIS/SSR/2025/001" />
+          </div>
+        </div>
+
+        <!-- Executive KPI Dashboard -->
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <span class="kpi-title">Existing Manpower</span>
+            <span class="kpi-val" id="kpiExistingStaff">0</span>
+            <span class="kpi-sub">Total on-site deployment</span>
+          </div>
+          <div class="kpi-card amber">
+            <span class="kpi-title">Required Manpower</span>
+            <span class="kpi-val" id="kpiRequiredStaff">0</span>
+            <span class="kpi-sub" id="kpiStaffGap">Gap: 0</span>
+          </div>
+          <div class="kpi-card red">
+            <span class="kpi-title">Safety Compliance</span>
+            <span class="kpi-val" id="kpiSafetyPct">0%</span>
+            <span class="kpi-sub">Parameters verified "Yes"</span>
+          </div>
+          <div class="kpi-card lime">
+            <span class="kpi-title">Overall Site Score</span>
+            <span class="kpi-val" id="kpiOverallScore">0 / 100</span>
+            <span class="kpi-sub" id="kpiOverallRating">Pending scoring</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 1: GENERAL SITE INFORMATION -->
+      <section class="card" id="sec-1">
+        <div class="section-head">
+          <h2><span class="section-badge">01</span> General Site Information</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:38%;">Particulars</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="generalInfoBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 2: HK SERVICES -->
+      <section class="card" id="sec-2">
+        <div class="section-head">
+          <h2><span class="section-badge">02</span> HK Services – Housekeeping Survey</h2>
+        </div>
+
+        <div class="photo-strip">
+          <div class="photo-card">
+            <img
+              id="banner-hk-1"
+              src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80"
+              alt="Residential Lobby & Entrance Maintenance"
+              onerror="handleImgFallback(this, 'Main Entrance & Lobby', 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Main Entrance &amp; Lobby Housekeeping</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-hk-1', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-hk-2"
+              src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80"
+              alt="Floor Care, Sanitization & Common Areas"
+              onerror="handleImgFallback(this, 'Floor Care & Common Areas', 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Floor Care, Sanitization &amp; Common Areas</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-hk-2', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-hk-3"
+              src="https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=80"
+              alt="Washroom Hygiene Maintenance"
+              onerror="handleImgFallback(this, 'Washroom Hygiene Standards', 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Common Washroom Hygiene Standards</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-hk-3', event)" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:34%;">Inspection Parameters</th>
+                <th>Observation</th>
+                <th style="width:175px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="hkSurveyBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">HK Manpower Assessment</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Designation</th>
+                <th style="width:140px;text-align:center;">Existing</th>
+                <th style="width:140px;text-align:center;">Required</th>
+                <th style="width:140px;text-align:center;">Variance</th>
+              </tr>
+            </thead>
+            <tbody id="hkManpowerBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 3: TECHNICAL SERVICES – MEP SURVEY -->
+      <section class="card" id="sec-3">
+        <div class="section-head">
+          <h2><span class="section-badge">03</span> Technical Services – MEP Survey</h2>
+        </div>
+
+        <div class="photo-strip">
+          <div class="photo-card">
+            <img
+              id="banner-tech-1"
+              src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=80"
+              alt="Electrical Panel Inspection"
+              onerror="handleImgFallback(this, 'Electrical LT Panels', 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Electrical LT Panels &amp; Distribution</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-tech-1', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-tech-2"
+              src="https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=900&q=80"
+              alt="HVAC and Mechanical Piping"
+              onerror="handleImgFallback(this, 'HVAC & Mechanical Systems', 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>HVAC, Pumps &amp; Mechanical Systems</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-tech-2', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-tech-3"
+              src="https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80"
+              alt="MEP Engineering & Maintenance"
+              onerror="handleImgFallback(this, 'Pump Room & Fire Systems', 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Pump Room, STP/WTP &amp; Fire Systems</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-tech-3', event)" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:28%;">Equipment / System</th>
+                <th style="width:110px;">Quantity</th>
+                <th style="width:170px;">Condition</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="mepSurveyBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">Technical Manpower Requirement</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Designation</th>
+                <th style="width:140px;text-align:center;">Existing</th>
+                <th style="width:140px;text-align:center;">Required</th>
+                <th style="width:140px;text-align:center;">Variance</th>
+              </tr>
+            </thead>
+            <tbody id="techManpowerBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">Technical Documents Verification</h3>
+        <div class="doc-grid" id="techDocsGrid"></div>
+      </section>
+
+      <!-- SECTION 4: CLUB HOUSE SERVICES SURVEY -->
+      <section class="card" id="sec-4">
+        <div class="section-head">
+          <h2><span class="section-badge">04</span> Club House Services Survey</h2>
+        </div>
+
+        <div class="photo-strip">
+          <div class="photo-card">
+            <img
+              id="banner-club-1"
+              src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=900&q=80"
+              alt="Clubhouse Reception Lounge"
+              onerror="handleImgFallback(this, 'Clubhouse Reception & Lounge', 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Clubhouse Reception &amp; Lounge</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-club-1', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-club-2"
+              src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=80"
+              alt="Modern Fitness Gymnasium"
+              onerror="handleImgFallback(this, 'Gymnasium & Fitness Equipment', 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Gymnasium &amp; Fitness Equipment</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-club-2', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-club-3"
+              src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=900&q=80"
+              alt="Residential Swimming Pool"
+              onerror="handleImgFallback(this, 'Swimming Pool & Deck', 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Swimming Pool &amp; Deck Maintenance</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-club-3', event)" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:34%;">Inspection Parameters</th>
+                <th>Observation</th>
+                <th style="width:175px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="clubSurveyBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">Club House Manpower Requirement</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Designation</th>
+                <th style="width:140px;text-align:center;">Existing</th>
+                <th style="width:140px;text-align:center;">Required</th>
+                <th style="width:140px;text-align:center;">Variance</th>
+              </tr>
+            </thead>
+            <tbody id="clubManpowerBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 5: GARDEN & LANDSCAPING SERVICES SURVEY -->
+      <section class="card" id="sec-5">
+        <div class="section-head">
+          <h2><span class="section-badge">05</span> Garden &amp; Landscaping Services Survey</h2>
+        </div>
+
+        <div class="photo-strip">
+          <div class="photo-card">
+            <img
+              id="banner-garden-1"
+              src="https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=900&q=80"
+              alt="Landscaped Society Garden"
+              onerror="handleImgFallback(this, 'Landscaped Lawns & Walkways', 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Landscaped Lawns &amp; Walkways</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-garden-1', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-garden-2"
+              src="https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=900&q=80"
+              alt="Horticulture & Flower Beds"
+              onerror="handleImgFallback(this, 'Seasonal Plantation & Hedges', 'https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Seasonal Plantation &amp; Hedge Trimming</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-garden-2', event)" /></label>
+            </div>
+          </div>
+
+          <div class="photo-card">
+            <img
+              id="banner-garden-3"
+              src="https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=900&q=80"
+              alt="Turf Care & Irrigation Management"
+              onerror="handleImgFallback(this, 'Turf Care & Irrigation', 'https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=900&q=80')"
+            />
+            <div class="photo-caption">
+              <span>Turf Care &amp; Irrigation Management</span>
+              <label class="photo-swap-btn no-print">Replace<input type="file" accept="image/*" class="file-input-hidden" onchange="swapBanner('banner-garden-3', event)" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:34%;">Inspection Parameters</th>
+                <th>Observation</th>
+                <th style="width:175px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="gardenSurveyBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">Garden Manpower Requirement</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Designation</th>
+                <th style="width:140px;text-align:center;">Existing</th>
+                <th style="width:140px;text-align:center;">Required</th>
+                <th style="width:140px;text-align:center;">Variance</th>
+              </tr>
+            </thead>
+            <tbody id="gardenManpowerBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 6: OVERALL MANPOWER SUMMARY -->
+      <section class="card" id="sec-6">
+        <div class="section-head">
+          <h2><span class="section-badge">06</span> Overall Manpower Summary</h2>
+          <span style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">Auto-synced from Sections 2 – 5</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th style="width:160px;text-align:center;">Existing Staff</th>
+                <th style="width:160px;text-align:center;">Required Staff</th>
+                <th style="width:160px;text-align:center;">Net Gap / Variance</th>
+              </tr>
+            </thead>
+            <tbody id="overallManpowerBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 7: CONSUMABLES, MACHINERY & EQUIPMENT ASSESSMENT -->
+      <section class="card" id="sec-7">
+        <div class="section-head">
+          <h2><span class="section-badge">07</span> Consumables, Machinery &amp; Equipment Assessment</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:140px;">Department</th>
+                <th>Equipment / Material</th>
+                <th style="width:130px;text-align:center;">Existing Qty.</th>
+                <th style="width:130px;text-align:center;">Required Qty.</th>
+                <th style="width:130px;text-align:center;">Shortfall</th>
+              </tr>
+            </thead>
+            <tbody id="equipmentBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 8: SAFETY, COMPLIANCE & DOCUMENTATION -->
+      <section class="card" id="sec-8">
+        <div class="section-head">
+          <h2><span class="section-badge">08</span> Safety, Compliance &amp; Documentation</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:34%;">Compliance Parameters</th>
+                <th style="width:155px;">Available</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="safetyBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 9: KEY OBSERVATIONS & RECOMMENDATIONS -->
+      <section class="card" id="sec-9">
+        <div class="section-head">
+          <h2><span class="section-badge">09</span> Key Observations &amp; Recommendations</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:54px;">Sr. No.</th>
+                <th style="width:135px;">Department</th>
+                <th>Observation / Gap</th>
+                <th>Recommended Action</th>
+                <th style="width:145px;">Priority</th>
+              </tr>
+            </thead>
+            <tbody id="observationsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 10: OVERALL SITE ASSESSMENT -->
+      <section class="card" id="sec-10">
+        <div class="section-head">
+          <h2><span class="section-badge">10</span> Overall Site Assessment</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th style="width:170px;text-align:center;">Score (out of 100)</th>
+                <th style="width:240px;">Visual Performance &amp; Rating</th>
+              </tr>
+            </thead>
+            <tbody id="assessmentBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">Suggested Rating Criteria</h3>
+        <div class="criteria-grid">
+          <div class="criteria-pill c-exc">90–100: Excellent</div>
+          <div class="criteria-pill c-good">75–89: Good</div>
+          <div class="criteria-pill c-sat">60–74: Satisfactory</div>
+          <div class="criteria-pill c-imp">Below 60: Improvement Required</div>
+        </div>
+      </section>
+
+      <!-- SECTION 11: PHOTOGRAPHIC EVIDENCE -->
+      <section class="card" id="sec-11">
+        <div class="section-head">
+          <h2><span class="section-badge">11</span> Photographic Evidence</h2>
+          <span style="font-size:0.78rem;color:var(--text-muted);font-weight:500;">Upload site photos or keep reference imagery</span>
+        </div>
+        <div class="evidence-grid" id="evidenceGrid"></div>
+      </section>
+
+      <!-- SECTION 12: FINAL SURVEY REMARKS -->
+      <section class="card" id="sec-12">
+        <div class="section-head">
+          <h2><span class="section-badge">12</span> Final Survey Remarks</h2>
+        </div>
+        <div class="remarks-grid">
+          <div class="field-group">
+            <label for="remOverall">Overall Site Condition</label>
+            <textarea id="remOverall" data-field="remarks.overall" placeholder="Summarize overall condition of the premises..."></textarea>
+          </div>
+          <div class="field-group">
+            <label for="remChallenges">Major Operational Challenges</label>
+            <textarea id="remChallenges" data-field="remarks.challenges" placeholder="List key operational bottlenecks observed during inspection..."></textarea>
+          </div>
+          <div class="field-group">
+            <label for="remImmediate">Immediate Improvement Required</label>
+            <textarea id="remImmediate" data-field="remarks.immediate" placeholder="Highlight urgent corrective measures required..."></textarea>
+          </div>
+          <div class="field-group">
+            <label for="remManpower">Additional Manpower / Equipment Required</label>
+            <textarea id="remManpower" data-field="remarks.manpower" placeholder="Specify recommended manpower or machinery additions..."></textarea>
+          </div>
+          <div class="field-group">
+            <label for="remProposed">Proposed Facility Management Recommendations</label>
+            <textarea id="remProposed" data-field="remarks.proposed" placeholder="Outline Vinshar's proposed integrated facility management plan..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 13: APPROVAL & SIGNATURES -->
+      <section class="card" id="sec-13">
+        <div class="section-head">
+          <h2><span class="section-badge">13</span> Approval &amp; Signatures</h2>
+        </div>
+        <div class="sig-grid">
+          <div class="sig-box">
+            <h4>Prepared By</h4>
+            <div class="field-group">
+              <label>Name</label>
+              <input type="text" data-field="sig.preparedName" placeholder="Full Name" />
+            </div>
+            <div class="field-group">
+              <label>Designation</label>
+              <input type="text" data-field="sig.preparedDesig" placeholder="e.g. Operations Manager" />
+            </div>
+            <div class="sig-line">Signature &amp; Stamp</div>
+          </div>
+
+          <div class="sig-box">
+            <h4>Verified By</h4>
+            <div class="field-group">
+              <label>Name</label>
+              <input type="text" data-field="sig.verifiedName" placeholder="Full Name" />
+            </div>
+            <div class="field-group">
+              <label>Designation</label>
+              <input type="text" data-field="sig.verifiedDesig" placeholder="e.g. Facility Head / AGM" />
+            </div>
+            <div class="sig-line">Signature &amp; Stamp</div>
+          </div>
+
+          <div class="sig-box">
+            <h4>Client Representative</h4>
+            <div class="field-group">
+              <label>Name</label>
+              <input type="text" data-field="sig.clientName" placeholder="Full Name" />
+            </div>
+            <div class="field-group">
+              <label>Designation</label>
+              <input type="text" data-field="sig.clientDesig" placeholder="e.g. Society Secretary / Chairman" />
+            </div>
+            <div class="sig-line">Signature &amp; Stamp</div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <strong>VINSHAR INTEGRATED SERVICES PVT. LTD.</strong> • Thane, Maharashtra • Integrated Facility Management Site Survey Report
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "vinshar_site_survey_v2";
+
+    const GENERAL_INFO_FIELDS = [
+      "Client / Society Name",
+      "Site Address",
+      "Total Area (Sq. Ft.)",
+      "No. of Towers / Buildings",
+      "No. of Floors",
+      "No. of Flats / Units",
+      "Total Occupancy",
+      "No. of Amenities",
+      "Existing Facility Agency",
+      "Site Representative",
+      "Survey Conducted By",
+      "Date of Survey"
+    ];
+
+    const HK_PARAMETERS = [
+      "Main entrance and lobby cleaning",
+      "Lift cleaning and polishing",
+      "Staircase cleaning",
+      "Corridor cleaning",
+      "Basement cleaning",
+      "Common washroom cleaning",
+      "Garbage collection and disposal",
+      "Dustbin availability",
+      "Glass and window cleaning",
+      "Parking area cleaning",
+      "Cleaning equipment availability",
+      "Chemicals and consumables",
+      "Manpower deployment",
+      "Supervisor availability",
+      "Housekeeping checklist maintenance"
+    ];
+
+    const HK_MANPOWER = [
+      "HK Manager / Supervisor",
+      "Housekeeping Male Staff",
+      "Housekeeping Female Staff",
+      "Machine Operator",
+      "Garbage Handler"
+    ];
+
+    const MEP_SYSTEMS = [
+      "Electrical LT Panels",
+      "DG Sets",
+      "Transformers",
+      "Electrical Cabling",
+      "Pumps and Motors",
+      "Water Supply System",
+      "STP Plant",
+      "WTP / Water Treatment Plant",
+      "HVAC / Air Conditioning",
+      "Fire Fighting System",
+      "Fire Alarm System",
+      "Elevators / Lifts",
+      "Plumbing System",
+      "CCTV System",
+      "Access Control System",
+      "Common Area Lighting"
+    ];
+
+    const TECH_MANPOWER = [
+      "Technical Manager",
+      "Electrical Engineer",
+      "Electrician",
+      "Plumber",
+      "HVAC Technician",
+      "Pump Operator",
+      "DG Operator",
+      "Fire & Safety Technician"
+    ];
+
+    const TECH_DOCS = [
+      "Equipment inventory",
+      "Preventive maintenance schedule",
+      "Breakdown maintenance records",
+      "Electrical inspection reports",
+      "DG service records",
+      "Fire safety certificates and records",
+      "Lift maintenance contracts",
+      "STP / WTP testing reports",
+      "Equipment AMC details"
+    ];
+
+    const CLUB_PARAMETERS = [
+      "Clubhouse reception",
+      "Gymnasium",
+      "Swimming pool",
+      "Indoor games area",
+      "Multipurpose hall",
+      "Changing rooms",
+      "Clubhouse washrooms",
+      "Furniture and fixtures",
+      "Sports equipment",
+      "Pool water quality",
+      "Clubhouse housekeeping",
+      "Booking and visitor register",
+      "Safety and emergency arrangements",
+      "Asset maintenance records"
+    ];
+
+    const CLUB_MANPOWER = [
+      "Clubhouse Manager",
+      "Receptionist",
+      "Gym Trainer",
+      "Swimming Pool Attendant",
+      "Housekeeping Staff",
+      "Lifeguard (if applicable)"
+    ];
+
+    const GARDEN_PARAMETERS = [
+      "Total garden area",
+      "Lawn condition",
+      "Trees and plants condition",
+      "Flower beds",
+      "Hedge trimming",
+      "Tree pruning",
+      "Irrigation system",
+      "Drip irrigation",
+      "Garden lighting",
+      "Pest control",
+      "Fertilizer and manure",
+      "Garden waste disposal",
+      "Gardening equipment",
+      "Seasonal plantation"
+    ];
+
+    const GARDEN_MANPOWER = [
+      "Garden Supervisor",
+      "Mali / Gardener",
+      "Landscaping Technician",
+      "Irrigation Operator"
+    ];
+
+    const EQUIPMENT_LIST = [
+      { dept: "HK", item: "Single Disc Machine" },
+      { dept: "HK", item: "Scrubber Dryer" },
+      { dept: "HK", item: "Vacuum Cleaner" },
+      { dept: "HK", item: "Housekeeping Trolley" },
+      { dept: "HK", item: "Cleaning Chemicals" },
+      { dept: "Technical", item: "Electrical Tools" },
+      { dept: "Technical", item: "Plumbing Tools" },
+      { dept: "Technical", item: "Safety Equipment" },
+      { dept: "Club House", item: "Gym Equipment" },
+      { dept: "Club House", item: "Pool Testing Kit" },
+      { dept: "Garden", item: "Lawn Mower" },
+      { dept: "Garden", item: "Grass Cutter" },
+      { dept: "Garden", item: "Gardening Tools" },
+      { dept: "Garden", item: "Water Hose" }
+    ];
+
+    const SAFETY_PARAMS = [
+      "Fire NOC / Fire Compliance Records",
+      "First Aid Kit",
+      "PPE Availability",
+      "Staff ID Cards and Uniforms",
+      "Attendance Register",
+      "Employee Police Verification",
+      "Statutory Labour Documents",
+      "ESI / PF Compliance (as applicable)",
+      "Accident Register",
+      "Emergency Contact List",
+      "Safety Training Records",
+      "Waste Disposal Records"
+    ];
+
+    const OBSERVATION_DEPTS = ["HK", "Technical", "Club House", "Garden", "Safety"];
+
+    const ASSESSMENT_DEPTS = [
+      { key: "hk", label: "Housekeeping" },
+      { key: "tech", label: "Technical Services" },
+      { key: "club", label: "Club House" },
+      { key: "garden", label: "Garden Services" },
+      { key: "safety", label: "Safety & Compliance" }
+    ];
+
+    const EVIDENCE_SLOTS = [
+      {
+        key: "lobby",
+        title: "Main entrance and lobby",
+        defaultImg: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "hkEquip",
+        title: "Housekeeping equipment and cleaning conditions",
+        defaultImg: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "panels",
+        title: "Electrical panels and pump rooms",
+        defaultImg: "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "dgStp",
+        title: "DG and STP/WTP installations",
+        defaultImg: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "clubGym",
+        title: "Clubhouse and gymnasium",
+        defaultImg: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "pool",
+        title: "Swimming pool",
+        defaultImg: "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "garden",
+        title: "Garden and landscaping",
+        defaultImg: "https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=800&q=80"
+      },
+      {
+        key: "safety",
+        title: "Safety and compliance deficiencies",
+        defaultImg: "https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=800&q=80",
+        backupImg: "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=800&q=80"
+      }
+    ];
+
+    function statusOptionsHTML() {
+      return `
+        <option value="">-- Select --</option>
+        <option value="Good">Good</option>
+        <option value="Satisfactory">Satisfactory</option>
+        <option value="Needs Improvement">Needs Improvement</option>
+        <option value="Critical">Critical</option>
+        <option value="N/A">N/A</option>
+      `;
+    }
+
+    function renderAllTables() {
+      document.getElementById("generalInfoBody").innerHTML = GENERAL_INFO_FIELDS.map((label, idx) => {
+        const type = label === "Date of Survey" ? "date" : "text";
+        return `
+          <tr>
+            <td><strong>${label}</strong></td>
+            <td><input type="${type}" data-field="general.f${idx}" placeholder="Enter ${label.toLowerCase()}" /></td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("hkSurveyBody").innerHTML = HK_PARAMETERS.map((param, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td>${param}</td>
+          <td><input type="text" data-field="hk.obs.${idx}" placeholder="Enter observation..." /></td>
+          <td><select data-field="hk.status.${idx}" class="status-select">${statusOptionsHTML()}</select></td>
+        </tr>
+      `).join("");
+      renderManpowerTable("hkManpowerBody", "hk", HK_MANPOWER);
+
+      document.getElementById("mepSurveyBody").innerHTML = MEP_SYSTEMS.map((sys, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td>${sys}</td>
+          <td><input type="text" data-field="mep.qty.${idx}" placeholder="Qty" /></td>
+          <td>
+            <select data-field="mep.cond.${idx}" class="status-select">
+              <option value="">-- Select --</option>
+              <option value="Good">Good</option>
+              <option value="Fair">Fair</option>
+              <option value="Poor">Poor</option>
+              <option value="Non-Functional">Non-Functional</option>
+              <option value="N/A">N/A</option>
+            </select>
+          </td>
+          <td><input type="text" data-field="mep.rem.${idx}" placeholder="Remarks..." /></td>
+        </tr>
+      `).join("");
+      renderManpowerTable("techManpowerBody", "tech", TECH_MANPOWER);
+
+      document.getElementById("techDocsGrid").innerHTML = TECH_DOCS.map((doc, idx) => `
+        <div class="doc-item">
+          <span>${doc}</span>
+          <select data-field="techDocs.${idx}" class="status-select">
+            <option value="">-- Status --</option>
+            <option value="Available">Available</option>
+            <option value="Partial">Partial</option>
+            <option value="Not Available">Not Available</option>
+            <option value="N/A">N/A</option>
+          </select>
+        </div>
+      `).join("");
+
+      document.getElementById("clubSurveyBody").innerHTML = CLUB_PARAMETERS.map((param, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td>${param}</td>
+          <td><input type="text" data-field="club.obs.${idx}" placeholder="Enter observation..." /></td>
+          <td><select data-field="club.status.${idx}" class="status-select">${statusOptionsHTML()}</select></td>
+        </tr>
+      `).join("");
+      renderManpowerTable("clubManpowerBody", "club", CLUB_MANPOWER);
+
+      document.getElementById("gardenSurveyBody").innerHTML = GARDEN_PARAMETERS.map((param, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td>${param}</td>
+          <td><input type="text" data-field="garden.obs.${idx}" placeholder="Enter observation..." /></td>
+          <td><select data-field="garden.status.${idx}" class="status-select">${statusOptionsHTML()}</select></td>
+        </tr>
+      `).join("");
+      renderManpowerTable("gardenManpowerBody", "garden", GARDEN_MANPOWER);
+
+      const deptRows = [
+        { key: "hk", label: "Housekeeping" },
+        { key: "tech", label: "Technical Services" },
+        { key: "club", label: "Club House" },
+        { key: "garden", label: "Garden Services" }
+      ];
+      document.getElementById("overallManpowerBody").innerHTML =
+        deptRows.map((d) => `
+          <tr>
+            <td><strong>${d.label}</strong></td>
+            <td class="calc-cell" id="summary-${d.key}-ex">0</td>
+            <td class="calc-cell" id="summary-${d.key}-req">0</td>
+            <td class="calc-cell" id="summary-${d.key}-gap">0</td>
+          </tr>
+        `).join("") +
+        `
+        <tr class="total-row">
+          <td>Grand Total</td>
+          <td class="calc-cell" id="summary-grand-ex">0</td>
+          <td class="calc-cell" id="summary-grand-req">0</td>
+          <td class="calc-cell" id="summary-grand-gap">0</td>
+        </tr>
+      `;
+
+      document.getElementById("equipmentBody").innerHTML = EQUIPMENT_LIST.map((eq, idx) => `
+        <tr>
+          <td><strong>${eq.dept}</strong></td>
+          <td>${eq.item}</td>
+          <td><input type="number" min="0" data-field="equip.ex.${idx}" oninput="recalculateAll()" placeholder="0" /></td>
+          <td><input type="number" min="0" data-field="equip.req.${idx}" oninput="recalculateAll()" placeholder="0" /></td>
+          <td class="calc-cell" id="equip-gap-${idx}">0</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("safetyBody").innerHTML = SAFETY_PARAMS.map((param, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td>${param}</td>
+          <td>
+            <select data-field="safety.avail.${idx}" class="status-select" onchange="recalculateAll()">
+              <option value="">-- Select --</option>
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+              <option value="Partial">Partial</option>
+              <option value="N/A">N/A</option>
+            </select>
+          </td>
+          <td><input type="text" data-field="safety.rem.${idx}" placeholder="Remarks..." /></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("observationsBody").innerHTML = OBSERVATION_DEPTS.map((dept, idx) => `
+        <tr>
+          <td class="sr-col">${idx + 1}</td>
+          <td><strong>${dept}</strong></td>
+          <td><input type="text" data-field="obs.gap.${idx}" placeholder="Key observation / gap..." /></td>
+          <td><input type="text" data-field="obs.act.${idx}" placeholder="Recommended corrective action..." /></td>
+          <td>
+            <select data-field="obs.prio.${idx}" class="status-select">
+              <option value="">-- Priority --</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </td>
+        </tr>
+      `).join("");
+
+      document.getElementById("assessmentBody").innerHTML =
+        ASSESSMENT_DEPTS.map((d) => `
+          <tr>
+            <td><strong>${d.label}</strong></td>
+            <td><input type="number" min="0" max="100" data-field="score.${d.key}" oninput="recalculateAll()" placeholder="0 - 100" /></td>
+            <td>
+              <div class="score-bar-wrap">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;">
+                  <span id="rating-${d.key}">--</span>
+                  <span id="pct-${d.key}" style="color:var(--text-muted);">0%</span>
+                </div>
+                <div class="score-track"><div class="score-fill" id="bar-${d.key}"></div></div>
+              </div>
+            </td>
+          </tr>
+        `).join("") +
+        `
+        <tr class="total-row">
+          <td>Overall Score</td>
+          <td class="calc-cell" id="overallScoreCell">0 / 100</td>
+          <td class="calc-cell" id="overallRatingCell" style="text-align:left;">--</td>
+        </tr>
+      `;
+
+      document.getElementById("evidenceGrid").innerHTML = EVIDENCE_SLOTS.map((slot) => `
+        <div class="evidence-box">
+          <h4>${slot.title}</h4>
+          <div class="evidence-preview">
+            <img
+              id="ev-img-${slot.key}"
+              src="${slot.defaultImg}"
+              alt="${slot.title}"
+              onerror="handleImgFallback(this, '${slot.title.replace(/'/g, "")}', '${slot.backupImg}')"
+            />
+          </div>
+          <div class="evidence-actions no-print">
+            <label class="file-label">
+              Upload Photo
+              <input type="file" accept="image/*" class="file-input-hidden" onchange="uploadEvidence('${slot.key}', event)" />
+            </label>
+            <button type="button" class="btn btn-outline btn-remove-img" style="color:#475569;border-color:#cbd5e1;padding:4px 9px;font-size:0.74rem;" onclick="resetEvidence('${slot.key}', '${slot.defaultImg}')">Use Default</button>
+          </div>
+          <input type="text" data-field="evCaption.${slot.key}" placeholder="Photo caption / location note..." />
+        </div>
+      `).join("");
+    }
+
+    function renderManpowerTable(tbodyId, prefix, roles) {
+      document.getElementById(tbodyId).innerHTML =
+        roles.map((role, idx) => `
+          <tr>
+            <td>${role}</td>
+            <td><input type="number" min="0" data-field="mp.${prefix}.ex.${idx}" oninput="recalculateAll()" placeholder="0" /></td>
+            <td><input type="number" min="0" data-field="mp.${prefix}.req.${idx}" oninput="recalculateAll()" placeholder="0" /></td>
+            <td class="calc-cell" id="mp-${prefix}-var-${idx}">0</td>
+          </tr>
+        `).join("") +
+        `
+        <tr class="total-row">
+          <td>Total</td>
+          <td class="calc-cell" id="mp-${prefix}-total-ex">0</td>
+          <td class="calc-cell" id="mp-${prefix}-total-req">0</td>
+          <td class="calc-cell" id="mp-${prefix}-total-var">0</td>
+        </tr>
+      `;
+    }
+
+    function applySelectTones() {
+      document.querySelectorAll("select.status-select").forEach((sel) => {
+        sel.classList.remove("tone-good", "tone-fair", "tone-warn", "tone-bad");
+        const v = sel.value;
+        if (["Good", "Available", "Yes", "Low"].includes(v)) sel.classList.add("tone-good");
+        else if (["Satisfactory", "Fair"].includes(v)) sel.classList.add("tone-fair");
+        else if (["Needs Improvement", "Poor", "Partial", "Medium"].includes(v)) sel.classList.add("tone-warn");
+        else if (["Critical", "Non-Functional", "Not Available", "No", "High"].includes(v)) sel.classList.add("tone-bad");
+      });
+    }
+
+    function getNumeric(selector) {
+      const el = document.querySelector(selector);
+      if (!el) return 0;
+      const val = parseFloat(el.value);
+      return Number.isFinite(val) ? val : 0;
+    }
+
+    function formatVariance(el, diff) {
+      if (!el) return;
+      el.classList.remove("gap-negative", "gap-positive", "gap-zero");
+      if (diff < 0) {
+        el.textContent = `${diff} (Shortfall)`;
+        el.classList.add("gap-negative");
+      } else if (diff > 0) {
+        el.textContent = `+${diff} (Surplus)`;
+        el.classList.add("gap-positive");
+      } else {
+        el.textContent = "0";
+        el.classList.add("gap-zero");
+      }
+    }
+
+    function getRatingLabel(score) {
+      if (score >= 90) return { text: "Excellent", cls: "gap-positive", color: "#16a34a" };
+      if (score >= 75) return { text: "Good", cls: "gap-positive", color: "#2563eb" };
+      if (score >= 60) return { text: "Satisfactory", cls: "gap-zero", color: "#d97706" };
+      return { text: "Improvement Required", cls: "gap-negative", color: "#dc2626" };
+    }
+
+    function recalculateAll() {
+      applySelectTones();
+
+      const groups = [
+        { key: "hk", count: HK_MANPOWER.length },
+        { key: "tech", count: TECH_MANPOWER.length },
+        { key: "club", count: CLUB_MANPOWER.length },
+        { key: "garden", count: GARDEN_MANPOWER.length }
+      ];
+
+      let grandEx = 0;
+      let grandReq = 0;
+
+      groups.forEach((g) => {
+        let sumEx = 0;
+        let sumReq = 0;
+        for (let i = 0; i < g.count; i++) {
+          const ex = getNumeric(`[data-field="mp.${g.key}.ex.${i}"]`);
+          const req = getNumeric(`[data-field="mp.${g.key}.req.${i}"]`);
+          sumEx += ex;
+          sumReq += req;
+          formatVariance(document.getElementById(`mp-${g.key}-var-${i}`), ex - req);
+        }
+        grandEx += sumEx;
+        grandReq += sumReq;
+
+        document.getElementById(`mp-${g.key}-total-ex`).textContent = sumEx;
+        document.getElementById(`mp-${g.key}-total-req`).textContent = sumReq;
+        formatVariance(document.getElementById(`mp-${g.key}-total-var`), sumEx - sumReq);
+
+        document.getElementById(`summary-${g.key}-ex`).textContent = sumEx;
+        document.getElementById(`summary-${g.key}-req`).textContent = sumReq;
+        formatVariance(document.getElementById(`summary-${g.key}-gap`), sumEx - sumReq);
+      });
+
+      document.getElementById("summary-grand-ex").textContent = grandEx;
+      document.getElementById("summary-grand-req").textContent = grandReq;
+      formatVariance(document.getElementById("summary-grand-gap"), grandEx - grandReq);
+
+      // Executive KPI Manpower
+      document.getElementById("kpiExistingStaff").textContent = grandEx;
+      document.getElementById("kpiRequiredStaff").textContent = grandReq;
+      const netGap = grandEx - grandReq;
+      document.getElementById("kpiStaffGap").textContent =
+        netGap < 0 ? `Shortfall: ${Math.abs(netGap)} staff` : netGap > 0 ? `Surplus: +${netGap} staff` : "Balanced staffing";
+
+      // Equipment Shortfall
+      EQUIPMENT_LIST.forEach((_, idx) => {
+        const ex = getNumeric(`[data-field="equip.ex.${idx}"]`);
+        const req = getNumeric(`[data-field="equip.req.${idx}"]`);
+        formatVariance(document.getElementById(`equip-gap-${idx}`), ex - req);
+      });
+
+      // Safety Compliance %
+      let safetyYes = 0;
+      let safetyApplicable = 0;
+      SAFETY_PARAMS.forEach((_, idx) => {
+        const val = document.querySelector(`[data-field="safety.avail.${idx}"]`)?.value || "";
+        if (val && val !== "N/A") {
+          safetyApplicable++;
+          if (val === "Yes") safetyYes++;
+        }
+      });
+      const safetyPct = safetyApplicable > 0 ? Math.round((safetyYes / safetyApplicable) * 100) : 0;
+      document.getElementById("kpiSafetyPct").textContent = `${safetyPct}%`;
+
+      // Overall Scores + Progress Bars
+      let scoreSum = 0;
+      let scoreCount = 0;
+      ASSESSMENT_DEPTS.forEach((d) => {
+        const input = document.querySelector(`[data-field="score.${d.key}"]`);
+        const ratingEl = document.getElementById(`rating-${d.key}`);
+        const pctEl = document.getElementById(`pct-${d.key}`);
+        const barEl = document.getElementById(`bar-${d.key}`);
+        if (input && input.value !== "") {
+          const val = Math.min(100, Math.max(0, parseFloat(input.value) || 0));
+          scoreSum += val;
+          scoreCount++;
+          const r = getRatingLabel(val);
+          ratingEl.textContent = r.text;
+          ratingEl.className = r.cls;
+          pctEl.textContent = `${val}%`;
+          barEl.style.width = `${val}%`;
+          barEl.style.backgroundColor = r.color;
+        } else {
+          ratingEl.textContent = "--";
+          ratingEl.className = "";
+          pctEl.textContent = "0%";
+          barEl.style.width = "0%";
+        }
+      });
+
+      const avg = scoreCount > 0 ? Math.round((scoreSum / scoreCount) * 10) / 10 : 0;
+      document.getElementById("overallScoreCell").textContent = `${avg} / 100`;
+      document.getElementById("sidebarOverallScore").textContent = `${avg} / 100`;
+      document.getElementById("kpiOverallScore").textContent = `${avg} / 100`;
+
+      const overallCell = document.getElementById("overallRatingCell");
+      const sidebarRating = document.getElementById("sidebarOverallRating");
+      const kpiRating = document.getElementById("kpiOverallRating");
+
+      if (scoreCount > 0) {
+        const r = getRatingLabel(avg);
+        overallCell.textContent = r.text;
+        overallCell.className = "calc-cell " + r.cls;
+        sidebarRating.textContent = r.text;
+        kpiRating.textContent = r.text;
+      } else {
+        overallCell.textContent = "--";
+        overallCell.className = "calc-cell";
+        sidebarRating.textContent = "Pending Scoring";
+        kpiRating.textContent = "Pending scoring";
+      }
+    }
+
+    /* Custom image swap on section banners & evidence */
+    const customImages = {};
+
+    function swapBanner(imgId, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        customImages[imgId] = e.target.result;
+        document.getElementById(imgId).src = e.target.result;
+        saveToStorage();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function uploadEvidence(key, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        customImages["ev-" + key] = e.target.result;
+        document.getElementById(`ev-img-${key}`).src = e.target.result;
+        saveToStorage();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetEvidence(key, defaultUrl) {
+      delete customImages["ev-" + key];
+      const img = document.getElementById(`ev-img-${key}`);
+      delete img.dataset.triedBackup;
+      img.src = defaultUrl;
+      saveToStorage();
+    }
+
+    function collectState() {
+      const fields = {};
+      document.querySelectorAll("[data-field]").forEach((el) => {
+        fields[el.dataset.field] = el.value;
+      });
+      return { fields, customImages };
+    }
+
+    function applyState(data) {
+      if (!data) return;
+      if (data.fields) {
+        document.querySelectorAll("[data-field]").forEach((el) => {
+          const key = el.dataset.field;
+          if (Object.prototype.hasOwnProperty.call(data.fields, key)) {
+            el.value = data.fields[key];
+          }
+        });
+      }
+      if (data.customImages) {
+        Object.keys(data.customImages).forEach((k) => {
+          customImages[k] = data.customImages[k];
+          const targetId = k.startsWith("banner-") ? k : k.replace(/^ev-/, "ev-img-");
+          const img = document.getElementById(targetId);
+          if (img) img.src = data.customImages[k];
+        });
+      }
+      recalculateAll();
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(collectState()));
+        const badge = document.getElementById("saveStatus");
+        badge.textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      } catch (err) {
+        console.warn("Storage warning:", err);
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) applyState(JSON.parse(raw));
+      } catch (err) {
+        console.warn("Load warning:", err);
+      }
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(collectState(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const ref = document.getElementById("metaRefNo").value || "vinshar-site-survey";
+      a.href = url;
+      a.download = `${ref.replace(/[^a-z0-9-_]/gi, "_")}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          applyState(JSON.parse(e.target.result));
+          saveToStorage();
+          alert("Survey data imported successfully.");
+        } catch {
+          alert("Invalid JSON file.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetForm() {
+      if (!confirm("Clear all entered survey data and reset the form?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      document.querySelectorAll("[data-field]").forEach((el) => {
+        if (el.dataset.field === "meta.preparedBy") el.value = "Vinshar Integrated Services Pvt. Ltd.";
+        else if (el.dataset.field === "meta.location") el.value = "Thane, Maharashtra";
+        else el.value = "";
+      });
+      EVIDENCE_SLOTS.forEach((slot) => resetEvidence(slot.key, slot.defaultImg));
+      recalculateAll();
+    }
+
+    function loadSampleData() {
+      const today = new Date().toISOString().split("T")[0];
+      applyState({
+        fields: {
+          "meta.preparedBy": "Vinshar Integrated Services Pvt. Ltd.",
+          "meta.location": "Thane, Maharashtra",
+          "meta.surveyDate": today,
+          "meta.clientProject": "Hiranandani Meadows CHS Ltd.",
+          "meta.refNo": "VIS/SSR/2025/042",
+          "general.f0": "Hiranandani Meadows Co-op Housing Society",
+          "general.f1": "Pokhran Road No. 2, Thane West, Maharashtra 400610",
+          "general.f2": "4,85,000 Sq. Ft.",
+          "general.f3": "6 Towers",
+          "general.f4": "G + 22 Floors",
+          "general.f5": "528 Flats",
+          "general.f6": "Approx. 2,100 Residents",
+          "general.f7": "Clubhouse, Pool, Gym, Landscaped Podium, STP, DG",
+          "general.f8": "ABC Facility Solutions",
+          "general.f9": "Mr. Rajesh Kulkarni (Estate Manager)",
+          "general.f10": "Vinshar Technical & Operations Audit Team",
+          "general.f11": today,
+          "hk.obs.0": "Marble flooring requires periodic crystallization",
+          "hk.status.0": "Satisfactory",
+          "hk.obs.1": "SS polishing needed in Tower B & D passenger lifts",
+          "hk.status.1": "Needs Improvement",
+          "hk.obs.5": "Common washroom odour control & checklist missing",
+          "hk.status.5": "Needs Improvement",
+          "mp.hk.ex.0": 1, "mp.hk.req.0": 2,
+          "mp.hk.ex.1": 10, "mp.hk.req.1": 12,
+          "mp.hk.ex.2": 4, "mp.hk.req.2": 6,
+          "mp.hk.ex.3": 1, "mp.hk.req.3": 2,
+          "mp.hk.ex.4": 2, "mp.hk.req.4": 3,
+          "mp.tech.ex.0": 1, "mp.tech.req.0": 1,
+          "mp.tech.ex.1": 1, "mp.tech.req.1": 1,
+          "mp.tech.ex.2": 3, "mp.tech.req.2": 4,
+          "mp.tech.ex.3": 2, "mp.tech.req.3": 3,
+          "mp.tech.ex.4": 1, "mp.tech.req.4": 1,
+          "mp.tech.ex.5": 2, "mp.tech.req.5": 2,
+          "mp.tech.ex.6": 1, "mp.tech.req.6": 2,
+          "mp.tech.ex.7": 1, "mp.tech.req.7": 2,
+          "mp.club.ex.0": 1, "mp.club.req.0": 1,
+          "mp.club.ex.1": 1, "mp.club.req.1": 1,
+          "mp.club.ex.2": 1, "mp.club.req.2": 2,
+          "mp.club.ex.3": 1, "mp.club.req.3": 1,
+          "mp.club.ex.4": 2, "mp.club.req.4": 2,
+          "mp.club.ex.5": 0, "mp.club.req.5": 1,
+          "mp.garden.ex.0": 1, "mp.garden.req.0": 1,
+          "mp.garden.ex.1": 4, "mp.garden.req.1": 6,
+          "mp.garden.ex.2": 0, "mp.garden.req.2": 1,
+          "mp.garden.ex.3": 1, "mp.garden.req.3": 1,
+          "equip.ex.0": 1, "equip.req.0": 2,
+          "equip.ex.1": 0, "equip.req.1": 1,
+          "equip.ex.2": 2, "equip.req.2": 4,
+          "equip.ex.10": 1, "equip.req.10": 2,
+          "safety.avail.0": "Yes", "safety.avail.1": "Yes", "safety.avail.2": "Partial",
+          "safety.avail.3": "Yes", "safety.avail.4": "Yes", "safety.avail.5": "No",
+          "safety.avail.6": "Yes", "safety.avail.7": "Yes", "safety.avail.8": "Yes",
+          "safety.avail.9": "Yes", "safety.avail.10": "Partial", "safety.avail.11": "Yes",
+          "obs.gap.0": "Shortage of mechanized floor scrubbers & night shift HK staff",
+          "obs.act.0": "Deploy 1 Scrubber Dryer + 5 additional HK personnel",
+          "obs.prio.0": "High",
+          "obs.gap.1": "LT Panel thermography overdue; Fire hydrant pressure gauge faulty",
+          "obs.act.1": "Schedule thermal audit & replace damaged gauges immediately",
+          "obs.prio.1": "High",
+          "obs.gap.2": "Dedicated certified lifeguard missing during peak pool hours",
+          "obs.act.2": "Deploy 1 certified lifeguard for morning & evening shifts",
+          "obs.prio.2": "High",
+          "obs.gap.3": "Drip irrigation nozzles clogged in Sector B lawn",
+          "obs.act.3": "Flush drip lines and add 2 gardeners for seasonal pruning",
+          "obs.prio.3": "Medium",
+          "obs.gap.4": "Police verification pending for 4 contractual staff",
+          "obs.act.4": "Complete police verification & conduct monthly safety drill",
+          "obs.prio.4": "High",
+          "score.hk": 74,
+          "score.tech": 80,
+          "score.club": 82,
+          "score.garden": 78,
+          "score.safety": 68,
+          "remarks.overall": "Premises are structurally well-maintained; however, mechanized housekeeping, preventive MEP documentation, and statutory safety compliance require structured intervention.",
+          "remarks.challenges": "Understaffed shift coverage in Housekeeping and absence of a dedicated Lifeguard at the swimming pool.",
+          "remarks.immediate": "Rectify fire hydrant pressure gauges, complete staff police verification, and deploy scrubber dryer for podium/lobby marble.",
+          "remarks.manpower": "Additional 6 HK staff, 4 Technical staff, 2 Club House staff (including Lifeguard), and 3 Garden staff recommended.",
+          "remarks.proposed": "Transition to Vinshar's digitized checklist SOPs, preventive maintenance calendar, and quarterly internal safety audits.",
+          "sig.preparedName": "Amit Deshmukh",
+          "sig.preparedDesig": "Senior Operations Manager",
+          "sig.verifiedName": "Suresh Nair",
+          "sig.verifiedDesig": "VP – Facility Operations",
+          "sig.clientName": "Rajesh Kulkarni",
+          "sig.clientDesig": "Estate Manager, CHS"
+        }
+      });
+      saveToStorage();
+    }
+
+    function initScrollSpy() {
+      const links = document.querySelectorAll(".nav-link");
+      const sections = Array.from(document.querySelectorAll("section[id^='sec-']"));
+      window.addEventListener("scroll", () => {
+        const y = window.scrollY + 140;
+        let current = sections[0]?.id;
+        sections.forEach((sec) => {
+          if (sec.offsetTop <= y) current = sec.id;
+        });
+        links.forEach((l) => {
+          l.classList.toggle("active", l.getAttribute("href") === `#${current}`);
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      renderAllTables();
+      loadFromStorage();
+      recalculateAll();
+      initScrollSpy();
+
+      document.getElementById("reportRoot").addEventListener("input", () => {
+        recalculateAll();
+        saveToStorage();
+      });
+      document.getElementById("reportRoot").addEventListener("change", () => {
+        recalculateAll();
+        saveToStorage();
+      });
+    });
+  </script>
+</body>
+</html>

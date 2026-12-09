@@ -279,6 +279,7 @@ export const InvoicingBillingView: React.FC<InvoicingBillingViewProps> = ({
           const invoiceGmailUrl = buildGmailComposeUrl(invoiceEmailDraft);
 
           const handleOpenInvoiceEmail = () => {
+            const totalGst = active.cgst + active.sgst + active.igst;
             onOpenEmailCompose({
               projectId: active.projectId,
               projectCode: activeProject?.code || active.projectId,
@@ -291,6 +292,24 @@ export const InvoicingBillingView: React.FC<InvoicingBillingViewProps> = ({
               subject: invoiceEmailDraft.subject,
               body: invoiceEmailDraft.body,
               attachmentName: invoicePdfName,
+              templateVariables: {
+                invoiceId: active.invoiceNumber,
+                invoice_id: active.invoiceNumber,
+                invoiceNumber: active.invoiceNumber,
+                amount: formatInrFull(active.totalAmount),
+                totalAmount: formatInrFull(active.totalAmount),
+                total_amount: formatInrFull(active.totalAmount),
+                invoiceTotal: formatInrFull(active.totalAmount),
+                taxableValue: formatInrFull(active.taxableValue),
+                taxable_value: formatInrFull(active.taxableValue),
+                gstAmount: formatInrFull(totalGst),
+                gst_amount: formatInrFull(totalGst),
+                dueDate: active.dueDate,
+                due_date: active.dueDate,
+                poNumber: active.poNumber,
+                billingPeriod: active.billingPeriod,
+                contactPerson: activeClient?.contactPerson || 'Accounts Payable Team',
+              },
               onDownloadPdf: handleDownloadInvoicePdf,
               buildAttachmentBlob: () => buildPdfBlob(buildInvoicePdfSpec()),
             });

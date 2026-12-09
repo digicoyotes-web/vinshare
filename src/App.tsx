@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   Briefcase,
+  ClipboardCheck,
   CreditCard,
   FileCheck2,
   FileSignature,
@@ -38,6 +39,7 @@ import { ProjectsHandoverView } from './components/ProjectsHandoverView';
 import { ProposalsCostSheetView } from './components/ProposalsCostSheetView';
 import { ReportsAnalyticsView } from './components/ReportsAnalyticsView';
 import { SettingsView, type SettingsFocusTarget } from './components/SettingsView';
+import { SiteSurveyReportView } from './components/SiteSurveyReportView';
 import { SmsGatewayDrawer } from './components/SmsGatewayDrawer';
 import { SmsVerificationCenterView } from './components/SmsVerificationCenterView';
 import { SmsVerifyModal, type SmsVerifyModalContext } from './components/SmsVerifyModal';
@@ -165,6 +167,7 @@ const INITIAL_PROJECT_EMAILS: ProjectEmailRecord[] = [
 const NAV_ITEMS: Array<{ id: NavModuleId; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
   { id: 'clients', label: 'Clients & Leads', icon: Users },
+  { id: 'site_survey', label: 'Site Survey Report', icon: ClipboardCheck },
   { id: 'proposals', label: 'Proposals & Cost Sheets', icon: FileText },
   { id: 'attrition', label: 'Attrition & Revisions', icon: RefreshCw },
   { id: 'loi', label: 'Letters of Intent (LOI)', icon: FileCheck2 },
@@ -936,7 +939,7 @@ export default function App() {
 
       {/* Primary Navy Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-[#14263D] text-white transition-all duration-200 lg:static ${
+        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col bg-[#14263D] text-white transition-all duration-200 lg:static ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${sidebarOpen ? 'w-64' : 'w-[72px]'}`}
       >
@@ -1259,6 +1262,13 @@ export default function App() {
                 setFocusClientId(clientId);
                 setActiveNav('proposals');
               }}
+            />
+          )}
+
+          {activeNav === 'site_survey' && (
+            <SiteSurveyReportView
+              clients={clients}
+              onOpenEmailCompose={setEmailComposeContext}
             />
           )}
 

@@ -1,6 +1,7 @@
 export type NavModuleId =
   | 'dashboard'
   | 'clients'
+  | 'site_survey'
   | 'proposals'
   | 'attrition'
   | 'loi'

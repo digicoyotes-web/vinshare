@@ -322,8 +322,12 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       entityReference: referenceResolved,
       entity_reference: referenceResolved,
       ref: referenceResolved,
+      invoiceId: referenceResolved,
+      invoice_id: referenceResolved,
       invoiceNumber: referenceResolved,
       invoice_no: referenceResolved,
+      proposalId: referenceResolved,
+      proposal_id: referenceResolved,
       proposalRef: referenceResolved,
       proposal_ref: referenceResolved,
       projectCode: projectResolved,
@@ -772,13 +776,16 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
               <div className="flex items-start gap-2.5">
                 <Eye className="h-4 w-4 text-[#2463EB] shrink-0 mt-0.5" />
                 <div className="text-xs text-[#14263D]">
-                  <div className="font-bold">Final Email Preview (Placeholders Filled)</div>
+                  <div className="font-bold">Read-Only Email Preview (Placeholders Filled)</div>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Review the exact rendered subject, body, sender address, and attachments before clicking Send.
+                    Review the final rendered subject, body (client name, reference/invoice ID, and amounts filled in), sender address, and attachments before initiating send.
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                  Read-Only
+                </span>
                 {totalPlaceholdersReplaced.length > 0 ? (
                   <span className="rounded-md border border-emerald-200 bg-[#E8F5EE] px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                     {totalPlaceholdersReplaced.length} placeholder{totalPlaceholdersReplaced.length === 1 ? '' : 's'} filled
@@ -915,24 +922,18 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                   <button
                     type="button"
                     disabled={verifyingBeforeReview || isSending}
-                    onClick={() => {
-                      if (smtpStatus?.configured && !smtpConfigOpen) {
-                        void handleConfirmSendSmtp();
-                      } else {
-                        void triggerReviewBeforeSend();
-                      }
-                    }}
+                    onClick={() => void triggerReviewBeforeSend()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
-                    {verifyingBeforeReview || isSending ? (
+                    {verifyingBeforeReview ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        {isSending ? 'Sending via SMTP...' : 'Verifying SMTP...'}
+                        Verifying SMTP...
                       </>
                     ) : (
                       <>
                         <Send className="h-3.5 w-3.5" />
-                        {smtpStatus?.configured ? 'Send via SMTP' : 'Verify & Send via SMTP'}
+                        Proceed to Send via SMTP
                       </>
                     )}
                   </button>
@@ -1430,18 +1431,21 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 <label className="block text-[11px] font-medium text-slate-600">Message Body</label>
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="text-[10px] text-slate-400 mr-0.5">Placeholders:</span>
-                  {['{{clientName}}', '{{reference}}', '{{projectCode}}', '{{senderEmail}}', '{{date}}'].map(
-                    (token) => (
-                      <button
-                        key={token}
-                        type="button"
-                        onClick={() => insertPlaceholderToken(token)}
-                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-[#2463EB]"
-                      >
-                        +{token}
-                      </button>
-                    )
-                  )}
+                  {(context.entityType === 'invoice'
+                    ? ['{{clientName}}', '{{invoiceId}}', '{{amount}}', '{{dueDate}}', '{{senderEmail}}']
+                    : context.entityType === 'proposal'
+                    ? ['{{clientName}}', '{{proposalId}}', '{{amount}}', '{{validityDate}}', '{{senderEmail}}']
+                    : ['{{clientName}}', '{{projectCode}}', '{{amount}}', '{{senderEmail}}', '{{date}}']
+                  ).map((token) => (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() => insertPlaceholderToken(token)}
+                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-[#2463EB]"
+                    >
+                      +{token}
+                    </button>
+                  ))}
                 </div>
               </div>
               <textarea
