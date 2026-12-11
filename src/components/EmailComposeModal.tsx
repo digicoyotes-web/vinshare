@@ -628,7 +628,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           `Server-side Direct Mail for ${DEFAULT_SENDING_EMAIL} is not configured yet.`
         );
         setErrorHint(
-          `Add BREVO_API_KEY and DIRECT_MAIL_FROM=${DEFAULT_SENDING_EMAIL} (or GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN) in your Vercel / AI Studio Environment Variables and redeploy. Google permanently disables plain account passwords for Gmail.`
+          `Add SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in Vercel → Settings → Environment Variables, then Redeploy (and test on your live Vercel URL, not the static preview).`
         );
         return;
       }
@@ -1520,8 +1520,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                     </div>
                     <p className="text-[11px] text-slate-600 leading-relaxed">
                       {directStatus?.configured
-                        ? 'Emails and PDF attachments send directly over HTTPS from the server — no SMTP setup and no Google/Firebase sign-in popup required.'
-                        : `Google permanently blocks plain account passwords for Gmail. To send directly from ${DEFAULT_SENDING_EMAIL} over HTTPS with zero SMTP and zero sign-in popups, add BREVO_API_KEY + DIRECT_MAIL_FROM=${DEFAULT_SENDING_EMAIL} (or GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET & GMAIL_REFRESH_TOKEN) in your Vercel / server Environment Variables.`}
+                        ? 'Emails and PDF attachments send directly from the server — no Google/Firebase sign-in popup required.'
+                        : `Add SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in Vercel → Settings → Environment Variables, then click Redeploy to send directly with zero sign-in popups.`}
                     </p>
                   </div>
                 </div>

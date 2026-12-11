@@ -3483,6 +3483,15 @@ export function createApiApp(): express.Express {
         resendKey,
       };
     }
+    if (isSmtpConfigured(runtimeSmtpConfig)) {
+      return {
+        configured: true,
+        provider: 'smtp_app_password' as const,
+        providerLabel: 'Gmail App Password (Server Direct)',
+        fromEmail: runtimeSmtpConfig.fromEmail || runtimeSmtpConfig.user || directFrom,
+        fromName: runtimeSmtpConfig.fromName || directFromName,
+      };
+    }
     return {
       configured: false,
       provider: 'none' as const,
@@ -3719,6 +3728,21 @@ export function createApiApp(): express.Express {
           throw new Error(sendData.message || `Resend API rejected dispatch (HTTP ${sendRes.status}).`);
         }
         messageId = sendData.id || `resend-${Date.now()}`;
+      } else if (cfg.provider === 'smtp_app_password') {
+        const { transporter } = createTraceableSmtpTransporter(runtimeSmtpConfig);
+        const info = await transporter.sendMail({
+          from: `"${cfg.fromName}" <${cfg.fromEmail}>`,
+          to,
+          ...(cc ? { cc } : {}),
+          subject,
+          text,
+          attachments: attachments.map((a) => ({
+            filename: a.filename,
+            content: Buffer.from(a.contentBase64, 'base64'),
+            contentType: a.contentType,
+          })),
+        });
+        messageId = info.messageId || `smtp-${Date.now()}`;
       }
 
       pushSmtpActivityLog({

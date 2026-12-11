@@ -827,7 +827,7 @@ export async function fetchSmtpLogs(): Promise<SmtpLogsResponse> {
 
 export interface DirectMailStatusDto {
   configured: boolean;
-  provider: 'gmail_rest' | 'brevo' | 'resend' | 'none';
+  provider: 'gmail_rest' | 'brevo' | 'resend' | 'smtp_app_password' | 'none';
   providerLabel: string;
   fromEmail: string;
   fromName: string;
