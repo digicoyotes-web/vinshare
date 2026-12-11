@@ -7,6 +7,7 @@ interface GoogleSignInButtonProps {
   disabled?: boolean;
   label?: string;
   compact?: boolean;
+  fullWidth?: boolean;
 }
 
 export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
@@ -15,6 +16,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   disabled = false,
   label = 'Sign in with Google',
   compact = false,
+  fullWidth = false,
 }) => {
   return (
     <button
@@ -22,6 +24,8 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
       onClick={onClick}
       disabled={disabled || loading}
       className={`group relative inline-flex items-center justify-center rounded-md border border-[#747775] bg-white text-[#1F1F1F] font-medium transition-all hover:bg-[#F8FAFD] hover:shadow-sm active:bg-[#E8EEF6] focus:outline-none focus:ring-2 focus:ring-[#2463EB]/30 disabled:cursor-not-allowed disabled:opacity-60 ${
+        fullWidth ? 'w-full ' : ''
+      }${
         compact ? 'h-9 px-3 text-xs gap-2' : 'h-10 px-4 text-xs sm:text-[13px] gap-2.5'
       }`}
       style={{ fontFamily: 'Roboto, Inter, system-ui, -apple-system, sans-serif' }}

@@ -335,7 +335,7 @@ export const InvoicingBillingView: React.FC<InvoicingBillingViewProps> = ({
                   onOpenEmail={handleOpenInvoiceEmail}
                   onDownloadPdf={handleDownloadInvoicePdf}
                   gmailComposeUrl={invoiceGmailUrl}
-                  emailLabel="SMTP Dispatch"
+                  emailLabel="Send Email"
                   versionCount={activeSnapshots.length}
                   lastSavedAt={activeSavedAt}
                 />

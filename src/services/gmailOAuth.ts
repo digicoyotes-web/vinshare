@@ -125,6 +125,23 @@ export function subscribeGmailAuth(listener: AuthStateListener): () => void {
   };
 }
 
+export class GmailUnauthorizedDomainError extends Error {
+  hostname: string;
+  projectId: string;
+  consoleUrl: string;
+
+  constructor(hostname: string, projectId: string) {
+    const consoleUrl = `https://console.firebase.google.com/project/${projectId}/authentication/settings`;
+    super(
+      `Google Sign-In is blocked because "${hostname}" is not yet in your Firebase Authorized Domains list.`
+    );
+    this.name = 'GmailUnauthorizedDomainError';
+    this.hostname = hostname;
+    this.projectId = projectId;
+    this.consoleUrl = consoleUrl;
+  }
+}
+
 // Must be called from a direct button click / user interaction
 export async function signInWithGoogleForGmail(): Promise<{
   user: User;
@@ -148,6 +165,13 @@ export async function signInWithGoogleForGmail(): Promise<{
     return { user: result.user, accessToken: cachedAccessToken };
   } catch (err: unknown) {
     const firebaseErr = err as { code?: string; message?: string };
+    if (firebaseErr?.code === 'auth/unauthorized-domain') {
+      const hostname =
+        typeof window !== 'undefined' && window.location?.hostname
+          ? window.location.hostname
+          : 'this domain';
+      throw new GmailUnauthorizedDomainError(hostname, firebaseConfig.projectId);
+    }
     if (firebaseErr?.code === 'auth/popup-closed-by-user') {
       throw new Error('Google sign-in popup was closed before completing.');
     }

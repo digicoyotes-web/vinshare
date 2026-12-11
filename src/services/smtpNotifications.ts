@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { getAuthHeaders, getAuthToken } from './authApi';
 
 export interface SmtpFailureNotification {
   id: string;
@@ -166,19 +167,30 @@ export function useSmtpNotifications() {
 }
 
 export function startSmtpEventStream(): () => void {
-  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+  if (typeof window === 'undefined' || !getAuthToken()) {
     return () => undefined;
   }
 
-  const source = new EventSource('/api/email/smtp-events');
+  const controller = new AbortController();
 
-  const handleFailureEvent = (ev: MessageEvent) => {
+  const processEventBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (eventName !== 'smtp_failure' || dataLines.length === 0) return;
+
     try {
-      const data = JSON.parse(ev.data) as Partial<SmtpFailureNotification> & {
+      const data = JSON.parse(dataLines.join('\n')) as Partial<SmtpFailureNotification> & {
         id?: string;
         errorMessage?: string;
       };
-      // Real-time toast stream focuses on failed outbound email dispatches
       if (data.eventType !== 'Send Email') {
         return;
       }
@@ -208,10 +220,35 @@ export function startSmtpEventStream(): () => void {
     }
   };
 
-  source.addEventListener('smtp_failure', handleFailureEvent as EventListener);
+  (async () => {
+    try {
+      const res = await fetch('/api/email/smtp-events', {
+        headers: {
+          Accept: 'text/event-stream',
+          ...getAuthHeaders(),
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) return;
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (!controller.signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() || '';
+        for (const part of parts) {
+          if (part.trim()) processEventBlock(part);
+        }
+      }
+    } catch {
+      // Ignore abort / disconnect errors
+    }
+  })();
 
   return () => {
-    source.removeEventListener('smtp_failure', handleFailureEvent as EventListener);
-    source.close();
+    controller.abort();
   };
 }

@@ -27,6 +27,7 @@ import {
 import {
   getGmailAuthState,
   GmailAuthExpiredError,
+  GmailUnauthorizedDomainError,
   sendEmailViaGmailApi,
   signInWithGoogleForGmail,
   signOutGmail,
@@ -123,6 +124,12 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   const [deliveryMode, setDeliveryMode] = useState<'gmail_api' | 'smtp'>('gmail_api');
   const [gmailAuth, setGmailAuth] = useState<GmailAuthState>(() => getGmailAuthState());
   const [gmailSigningIn, setGmailSigningIn] = useState(false);
+  const [unauthorizedDomainInfo, setUnauthorizedDomainInfo] = useState<{
+    hostname: string;
+    projectId: string;
+    consoleUrl: string;
+  } | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
 
   // SMTP Status & Quick Configuration state
   const [smtpStatus, setSmtpStatus] = useState<SmtpStatusDto | null>(null);
@@ -164,6 +171,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
 
   useEffect(() => {
     if (!context) return;
+    setDeliveryMode('gmail_api');
     setToEmail(context.toEmail);
     setCcEmails(context.ccEmails || '');
     setSubject(context.subject);
@@ -176,6 +184,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     setErrorHint(null);
     setErrorClues([]);
     setIsStaticPreviewError(false);
+    setUnauthorizedDomainInfo(null);
+    setCopiedDomain(false);
     setStaticHostDetected(false);
     setSmtpSaveNotice(null);
     setFsOpen(false);
@@ -434,12 +444,26 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     setErrorHint(null);
     setErrorClues([]);
     setIsStaticPreviewError(false);
+    setUnauthorizedDomainInfo(null);
+    setCopiedDomain(false);
     setGmailSigningIn(true);
     try {
       await signInWithGoogleForGmail();
       setDeliveryMode('gmail_api');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in with Google.');
+      if (err instanceof GmailUnauthorizedDomainError) {
+        setUnauthorizedDomainInfo({
+          hostname: err.hostname,
+          projectId: err.projectId,
+          consoleUrl: err.consoleUrl,
+        });
+        setErrorMsg(err.message);
+        setErrorHint(
+          `Add "${err.hostname}" under Firebase Authentication → Settings → Authorized domains (project ${err.projectId}), then click Sign in with Google again.`
+        );
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in with Google.');
+      }
     } finally {
       setGmailSigningIn(false);
     }
@@ -1401,23 +1425,38 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                     )}
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setSmtpConfigOpen(!smtpConfigOpen)}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14263D] hover:bg-slate-50 shrink-0"
-                  >
-                    {smtpConfigOpen ? (
-                      <>
-                        Hide SMTP Setup
-                        <ChevronUp className="h-3 w-3" />
-                      </>
-                    ) : (
-                      <>
-                        {smtpStatus?.configured ? 'Edit SMTP' : 'Configure SMTP'}
-                        <ChevronDown className="h-3 w-3" />
-                      </>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {!smtpStatus?.configured && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeliveryMode('gmail_api');
+                          setErrorMsg(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#2463EB] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700"
+                      >
+                        <Mail className="h-3 w-3" />
+                        Use Direct Gmail Instead
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setSmtpConfigOpen(!smtpConfigOpen)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#14263D] hover:bg-slate-50"
+                    >
+                      {smtpConfigOpen ? (
+                        <>
+                          Hide SMTP Setup
+                          <ChevronUp className="h-3 w-3" />
+                        </>
+                      ) : (
+                        <>
+                          {smtpStatus?.configured ? 'Edit SMTP' : 'Configure SMTP'}
+                          <ChevronDown className="h-3 w-3" />
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -1633,6 +1672,51 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                         <li key={clue}>{clue}</li>
                       ))}
                     </ul>
+                  )}
+                  {unauthorizedDomainInfo && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(unauthorizedDomainInfo.hostname);
+                          setCopiedDomain(true);
+                          window.setTimeout(() => setCopiedDomain(false), 2500);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-mono font-semibold text-[#14263D] hover:bg-rose-50"
+                      >
+                        {copiedDomain ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-600" />
+                            Copied: {unauthorizedDomainInfo.hostname}
+                          </>
+                        ) : (
+                          <>Copy Domain: {unauthorizedDomainInfo.hostname}</>
+                        )}
+                      </button>
+                      <a
+                        href={unauthorizedDomainInfo.consoleUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#14263D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Open Firebase Authorized Domains
+                      </a>
+                      <a
+                        href={buildGmailComposeUrl({
+                          to: toEmail,
+                          cc: ccEmails,
+                          subject: renderedSubject.rendered,
+                          body: renderedBody.rendered,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-50"
+                      >
+                        <Mail className="h-3 w-3 text-rose-700" />
+                        Open in Gmail Now
+                      </a>
+                    </div>
                   )}
                   {isStaticPreviewError && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">

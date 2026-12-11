@@ -9,6 +9,7 @@ import {
   FileSignature,
   FileText,
   Home,
+  LogOut,
   Mail,
   Menu,
   MessageSquareText,
@@ -32,6 +33,7 @@ import {
   type EmailComposeContext,
 } from './components/EmailComposeModal';
 import { InvoicingBillingView } from './components/InvoicingBillingView';
+import { LoginScreen } from './components/LoginScreen';
 import { LoiView } from './components/LoiView';
 import { PaymentsCollectionsView } from './components/PaymentsCollectionsView';
 import { ProjectEmailSectionView } from './components/ProjectEmailSectionView';
@@ -45,6 +47,11 @@ import { SmsVerificationCenterView } from './components/SmsVerificationCenterVie
 import { SmsVerifyModal, type SmsVerifyModalContext } from './components/SmsVerifyModal';
 import { SmtpToastContainer } from './components/SmtpToastContainer';
 import { UserManagementView } from './components/UserManagementView';
+import {
+  logoutErpSession,
+  useAuthSession,
+  verifySignedSitePortalToken,
+} from './services/authApi';
 import {
   markAllSmtpNotificationsRead,
   markSmtpNotificationRead,
@@ -91,9 +98,13 @@ import {
   type ErpTableName,
 } from './services/supabase';
 
-const EMAILS_STORAGE_KEY = 'fm_erp_project_emails_v1';
-const SNAPSHOTS_STORAGE_KEY = 'fm_erp_doc_snapshots_v1';
-const ERP_STORAGE_PREFIX = 'fm_erp_table_v1_';
+const EMAILS_STORAGE_KEY = 'fm_erp_project_emails_v2';
+const SNAPSHOTS_STORAGE_KEY = 'fm_erp_doc_snapshots_v2';
+const ERP_STORAGE_PREFIX = 'fm_erp_table_v2_';
+
+function normalizeClientName(name: string): string {
+  return name.replace(/Seawoods Residences D4-D8 CO-HSG LTD/gi, 'Seawoods Residences D4-D8 CHSL');
+}
 
 function loadStoredTable<T>(table: ErpTableName, fallback: T[]): T[] {
   try {
@@ -183,6 +194,29 @@ const NAV_ITEMS: Array<{ id: NavModuleId; label: string; icon: React.FC<{ classN
 ];
 
 export default function App() {
+  const authSession = useAuthSession();
+
+  // Capture any incoming site portal QR token (?portal=site&token=...) before login
+  const [pendingPortalToken, setPendingPortalToken] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('portal') === 'site') {
+        return params.get('token') || null;
+      }
+    } catch {
+      // Ignore query parse issues
+    }
+    return null;
+  });
+  const [legacyPortalBlocked] = useState<boolean>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('portal') === 'site' && Boolean(params.get('project')) && !params.get('token');
+    } catch {
+      return false;
+    }
+  });
+
   const [activeNav, setActiveNav] = useState<NavModuleId>('dashboard');
   const [focusProjectId, setFocusProjectId] = useState<string | undefined>(undefined);
   const [focusClientId, setFocusClientId] = useState<string | undefined>(undefined);
@@ -258,11 +292,12 @@ export default function App() {
   const { notifications: smtpNotifications, unreadCount: unreadSmtpAlerts } = useSmtpNotifications();
 
   useEffect(() => {
+    if (!authSession.authenticated) return;
     const stopStream = startSmtpEventStream();
     return () => {
       stopStream();
     };
-  }, []);
+  }, [authSession.authenticated]);
 
   const handleOpenDiagnosticFromAlert = useCallback((item: SmtpFailureNotification) => {
     markSmtpNotificationRead(item.id);
@@ -315,8 +350,9 @@ export default function App() {
   useEffect(() => { saveStoredTable('invoices', invoices); }, [invoices]);
   useEffect(() => { saveStoredTable('payments', payments); }, [payments]);
 
-  // Hydrate or seed all ERP tables from Supabase when env vars are present
+  // Hydrate or seed all ERP tables from Supabase ONLY after sign-in
   useEffect(() => {
+    if (!authSession.authenticated) return;
     let active = true;
     (async () => {
       const remote = await syncOrSeedSupabaseDataset({
@@ -337,7 +373,14 @@ export default function App() {
       if (remote.opportunities) setOpportunities(remote.opportunities);
       if (remote.proposals) setProposals(remote.proposals);
       if (remote.attritionRecords) setAttritionRecords(remote.attritionRecords);
-      if (remote.lois) setLois(remote.lois);
+      if (remote.lois) {
+        setLois(
+          remote.lois.map((l) => ({
+            ...l,
+            clientName: normalizeClientName(l.clientName),
+          }))
+        );
+      }
       if (remote.agreements) setAgreements(remote.agreements);
       if (remote.projects) setProjects(remote.projects);
       if (remote.invoices) setInvoices(remote.invoices);
@@ -348,33 +391,51 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authSession.authenticated]);
 
-  // Support direct QR scan deep-links (?portal=site&project=CODE)
+  // Verify signed QR site portal token (?portal=site&token=...) strictly AFTER login
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('portal') === 'site') {
-        const projectCode = params.get('project');
-        if (projectCode) {
-          const matched = projects.find(
-            (p) => p.code.toLowerCase() === projectCode.toLowerCase() || p.id === projectCode
-          );
-          if (matched) {
-            setFocusProjectId(matched.id);
-          }
-        }
-        setActiveNav('projects');
+    if (!authSession.authenticated || !pendingPortalToken) return;
+    let active = true;
+    (async () => {
+      const result = await verifySignedSitePortalToken(pendingPortalToken);
+      if (!active) return;
+      setPendingPortalToken(null);
+      try {
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch {
+        // Ignore history API restrictions in sandboxed iframes
       }
-    } catch {
-      // Ignore query parse issues
-    }
-  }, [projects]);
+      if (result.valid && (result.projectId || result.projectCode)) {
+        const matched = projects.find(
+          (p) =>
+            p.id === result.projectId ||
+            (result.projectCode && p.code.toLowerCase() === result.projectCode.toLowerCase())
+        );
+        if (matched) {
+          setFocusProjectId(matched.id);
+          setActiveNav('projects');
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authSession.authenticated, pendingPortalToken, projects]);
 
-  const activeUser = useMemo(
-    () => users.find((u) => u.id === activeUserId) || users[0],
-    [users, activeUserId]
-  );
+  const activeUser = useMemo(() => {
+    const base = users.find((u) => u.id === activeUserId) || users[0];
+    if (authSession.user) {
+      return {
+        ...base,
+        name: authSession.user.name || base.name,
+        email: authSession.user.email || base.email,
+        role: (authSession.user.role as UserAccount['role']) || base.role,
+      };
+    }
+    return base;
+  }, [users, activeUserId, authSession.user]);
 
   const vaultFiles = useMemo(
     () =>
@@ -408,8 +469,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!authSession.authenticated) return;
     refreshSmsLedger();
-  }, [refreshSmsLedger]);
+  }, [authSession.authenticated, refreshSmsLedger]);
 
   // Propagate SMS verification success to the corresponding ERP entity + Supabase
   const handleEntityVerified = useCallback((entityId: string, _phone: string) => {
@@ -927,6 +989,15 @@ export default function App() {
     setSmsDrawerOpen(true);
   };
 
+  if (!authSession.authenticated) {
+    return (
+      <LoginScreen
+        pendingSitePortalAccess={Boolean(pendingPortalToken)}
+        legacyPortalBlocked={legacyPortalBlocked}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-[#F3F6FA] text-[#14263D]">
       {/* Mobile Sidebar Backdrop */}
@@ -943,26 +1014,39 @@ export default function App() {
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${sidebarOpen ? 'w-64' : 'w-[72px]'}`}
       >
-        {/* Brand Header with Vinshar Logo */}
+        {/* Brand Header with Preloaded Vinshar Logo */}
         <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-white/10">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             {sidebarOpen ? (
-              <div className="w-full rounded-lg bg-white px-2.5 py-1.5 shadow-xs">
+              <div className="w-full rounded-lg bg-slate-50/95 ring-1 ring-white/15 px-2.5 py-2">
                 <img
                   src="/assets/aistudio/vinsharelogo_e0a967bd.png"
                   alt="Vinshar Integrated Services Pvt. Ltd."
-                  className="h-9 w-auto object-contain"
+                  width={184}
+                  height={40}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  className="h-9 w-auto max-w-full object-contain block"
                 />
-                <div className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase mt-0.5 pl-0.5">
+                <div className="text-[10px] font-semibold tracking-wide text-slate-600 uppercase mt-1 pl-0.5">
                   Facility Management ERP
                 </div>
               </div>
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white p-1 overflow-hidden shrink-0">
+              <div
+                className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50/95 ring-1 ring-white/15 p-1 overflow-hidden shrink-0"
+                title="Vinshar Integrated Services Pvt. Ltd."
+              >
                 <img
                   src="/assets/aistudio/vinsharelogo_e0a967bd.png"
                   alt="Vinshar Logo"
-                  className="h-8 w-8 object-cover object-left"
+                  width={32}
+                  height={32}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  className="h-8 w-8 object-cover object-left block"
                 />
               </div>
             )}
@@ -1086,11 +1170,6 @@ export default function App() {
             >
               <Smartphone className="h-4 w-4 text-[#2463EB]" />
               <span className="hidden sm:inline">SMS Inbox</span>
-              {smsStats.pendingVerification > 0 && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 tabular-nums">
-                  {smsStats.pendingVerification}
-                </span>
-              )}
             </button>
 
             {/* Notifications */}
@@ -1200,34 +1279,60 @@ export default function App() {
               )}
             </div>
 
-            {/* Active User Profile */}
-            <button
-              type="button"
-              onClick={() => setActiveNav('users')}
-              className="flex items-center gap-2.5 rounded-lg pl-2 pr-1 py-1 hover:bg-[#F3F6FA] transition-colors text-left"
-            >
-              {!avatarFailed ? (
-                <img
-                  src={avatarImg}
-                  alt={activeUser.name}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarFailed(true)}
-                  className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
-                />
-              ) : (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#14263D] text-xs font-bold text-white shrink-0">
-                  {activeUser.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')
-                    .slice(0, 2)}
+            {/* Active User Profile & Sign Out */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveNav('users')}
+                className="flex items-center gap-2.5 rounded-lg pl-2 pr-1.5 py-1 hover:bg-[#F3F6FA] transition-colors text-left"
+              >
+                {authSession.user?.photoURL ? (
+                  <img
+                    src={authSession.user.photoURL}
+                    alt={activeUser.name}
+                    width={32}
+                    height={32}
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : !avatarFailed ? (
+                  <img
+                    src={avatarImg}
+                    alt={activeUser.name}
+                    width={32}
+                    height={32}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#14263D] text-xs font-bold text-white shrink-0">
+                    {activeUser.name
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .slice(0, 2)}
+                  </div>
+                )}
+                <div className="hidden md:block leading-tight">
+                  <div className="text-xs font-semibold text-[#14263D] whitespace-nowrap">{activeUser.name}</div>
+                  <div className="text-[11px] text-slate-500 whitespace-nowrap">{activeUser.role}</div>
                 </div>
-              )}
-              <div className="hidden md:block leading-tight">
-                <div className="text-xs font-semibold text-[#14263D] whitespace-nowrap">{activeUser.name}</div>
-                <div className="text-[11px] text-slate-500 whitespace-nowrap">{activeUser.role}</div>
-              </div>
-            </button>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void logoutErpSession();
+                }}
+                title="Sign out of Vinshar ERP"
+                aria-label="Sign out"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition-colors whitespace-nowrap shrink-0"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Sign Out</span>
+              </button>
+            </div>
           </div>
         </header>
 

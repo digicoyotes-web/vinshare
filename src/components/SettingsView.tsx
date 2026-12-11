@@ -28,6 +28,7 @@ import {
 import { INDUSTRY_TEMPLATES, SERVICE_MASTER } from '../data/seedData';
 import {
   getGmailAuthState,
+  GmailUnauthorizedDomainError,
   sendEmailViaGmailApi,
   signInWithGoogleForGmail,
   signOutGmail,
@@ -93,6 +94,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ focusTarget }) => {
   const [gmailSendingTest, setGmailSendingTest] = useState(false);
   const [gmailNotice, setGmailNotice] = useState<string | null>(null);
   const [gmailError, setGmailError] = useState<string | null>(null);
+  const [gmailUnauthorizedDomain, setGmailUnauthorizedDomain] = useState<{
+    hostname: string;
+    projectId: string;
+    consoleUrl: string;
+  } | null>(null);
+  const [copiedGmailDomain, setCopiedGmailDomain] = useState(false);
 
   // SMTP Configuration State
   const [smtpConfigured, setSmtpConfigured] = useState(false);
@@ -229,15 +236,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ focusTarget }) => {
   const handleSettingsGoogleSignIn = async () => {
     setGmailError(null);
     setGmailNotice(null);
+    setGmailUnauthorizedDomain(null);
+    setCopiedGmailDomain(false);
     setGmailSigningIn(true);
     try {
       const result = await signInWithGoogleForGmail();
       setGmailNotice(`Connected Gmail account: ${result.user.email || 'Google Account'}.`);
       showToast('success', 'Gmail Connected', `Signed in as ${result.user.email || 'Google Account'}.`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setGmailError(msg);
-      showToast('error', 'Google Sign-In Failed', msg);
+      if (err instanceof GmailUnauthorizedDomainError) {
+        setGmailUnauthorizedDomain({
+          hostname: err.hostname,
+          projectId: err.projectId,
+          consoleUrl: err.consoleUrl,
+        });
+        setGmailError(err.message);
+        showToast('error', 'Domain Not Authorized', `Add ${err.hostname} in Firebase Authorized Domains.`);
+      } else {
+        const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
+        setGmailError(msg);
+        showToast('error', 'Google Sign-In Failed', msg);
+      }
     } finally {
       setGmailSigningIn(false);
     }
@@ -1058,9 +1077,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ focusTarget }) => {
             )}
 
             {gmailError && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{gmailError}</span>
+                <div className="space-y-1.5 flex-1">
+                  <div className="font-medium">{gmailError}</div>
+                  {gmailUnauthorizedDomain && (
+                    <>
+                      <div className="text-[11px] text-rose-900">
+                        Add <span className="font-mono font-semibold">{gmailUnauthorizedDomain.hostname}</span> in Firebase Console → Authentication → Settings → Authorized domains (project <span className="font-mono">{gmailUnauthorizedDomain.projectId}</span>), then retry.
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(gmailUnauthorizedDomain.hostname);
+                            setCopiedGmailDomain(true);
+                            window.setTimeout(() => setCopiedGmailDomain(false), 2500);
+                          }}
+                          className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-mono font-semibold text-[#14263D] hover:bg-rose-50"
+                        >
+                          {copiedGmailDomain
+                            ? `Copied: ${gmailUnauthorizedDomain.hostname}`
+                            : `Copy Domain: ${gmailUnauthorizedDomain.hostname}`}
+                        </button>
+                        <a
+                          href={gmailUnauthorizedDomain.consoleUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md bg-[#14263D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Open Firebase Authorized Domains
+                        </a>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
 

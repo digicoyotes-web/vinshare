@@ -5,12 +5,14 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Lock,
   MapPin,
   QrCode,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import type { ProjectRecord } from '../types/erp';
+import { requestSignedSitePortalToken } from '../services/authApi';
 
 interface DashboardQrWidgetProps {
   projects: ProjectRecord[];
@@ -22,6 +24,8 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
   onOpenSitePortal,
 }) => {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || '');
+  const [signedTokens, setSignedTokens] = useState<Record<string, string>>({});
+  const [tokenLoading, setTokenLoading] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
@@ -30,18 +34,50 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
     [projects, selectedProjectId]
   );
 
+  useEffect(() => {
+    if (!selectedProject) return;
+    if (signedTokens[selectedProject.id]) return;
+
+    let cancelled = false;
+    setTokenLoading(true);
+    requestSignedSitePortalToken({
+      projectId: selectedProject.id,
+      projectCode: selectedProject.code,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setSignedTokens((prev) => ({ ...prev, [selectedProject.id]: res.token }));
+        }
+      })
+      .catch(() => {
+        // Token requires active authenticated session; leave empty if unavailable
+      })
+      .finally(() => {
+        if (!cancelled) setTokenLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProject, signedTokens]);
+
   const portalUrl = useMemo(() => {
     if (!selectedProject) return '';
+    const token = signedTokens[selectedProject.id];
+    if (!token) return '';
     const origin =
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://vinshar-erp.app';
-    return `${origin}/?portal=site&project=${encodeURIComponent(selectedProject.code)}`;
-  }, [selectedProject]);
+    return `${origin}/?portal=site&token=${encodeURIComponent(token)}`;
+  }, [selectedProject, signedTokens]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!portalUrl) return;
+    if (!portalUrl) {
+      setQrDataUrl('');
+      return;
+    }
     QRCode.toDataURL(portalUrl, {
       width: 240,
       margin: 2,
@@ -69,6 +105,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
   const totalChecks = selectedProject.checklist.length;
 
   const handleCopyLink = async () => {
+    if (!portalUrl) return;
     try {
       await navigator.clipboard.writeText(portalUrl);
       setCopied(true);
@@ -103,7 +140,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
                   Site Quick-Access Field Portal QR
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Scan on mobile to open site handover checklists, approved headcount, and manager escalation for field supervisors.
+                  Signed per-site QR link for authenticated supervisors — login is required before site details open.
                 </p>
               </div>
             </div>
@@ -138,7 +175,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
             <div className="flex items-start gap-2 min-w-0">
               <Users className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-[11px] text-slate-500">Ops Manager & Strength</div>
+                <div className="text-[11px] text-slate-500">Ops Manager &amp; Strength</div>
                 <div className="font-semibold text-[#14263D] truncate tabular-nums">
                   {selectedProject.opsManager} · {selectedProject.approvedManpower} Staff
                 </div>
@@ -157,14 +194,18 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-[11px] text-slate-600 truncate">
-              {portalUrl}
+            <div className="flex-1 min-w-[200px] flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-[11px] text-slate-600">
+              <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+              <span className="truncate">
+                {portalUrl || (tokenLoading ? 'Generating signed site token...' : 'Sign in to issue signed portal link')}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors"
+                disabled={!portalUrl}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap"
               >
                 {copied ? (
                   <>
@@ -182,7 +223,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
                 type="button"
                 onClick={handleDownloadQrPng}
                 disabled={!qrDataUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download QR PNG
@@ -190,7 +231,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSitePortal(selectedProject.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Open Site Portal
@@ -204,18 +245,20 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt={`QR Code for ${selectedProject.code} site portal`}
+              alt={`Signed QR Code for ${selectedProject.code} site portal`}
+              width={128}
+              height={128}
               className="h-32 w-32 rounded-lg bg-white p-1.5 border border-slate-200"
             />
           ) : (
             <div className="h-32 w-32 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-400">
-              Generating QR...
+              {tokenLoading ? 'Signing...' : 'Generating QR...'}
             </div>
           )}
           <div className="mt-2 text-[11px] font-mono font-semibold text-[#14263D] tabular-nums">
             {selectedProject.code}
           </div>
-          <div className="text-[10px] text-slate-500">Scan for Field Access</div>
+          <div className="text-[10px] text-slate-500">Signed Token · Login Required</div>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { getAuthHeaders } from './authApi';
 import { classifySmtpErrorToPlainEnglish } from './smtp';
 import { publishSmtpFailureNotification } from './smtpNotifications';
 
@@ -198,7 +199,9 @@ export function buildGmailComposeUrl(params: {
 }
 
 export async function fetchSmtpStatus(): Promise<SmtpStatusDto> {
-  const res = await fetch('/api/email/smtp-status');
+  const res = await fetch('/api/email/smtp-status', {
+    headers: { ...getAuthHeaders() },
+  });
   const { data, nonJsonDetail } = await readJsonPayload(res);
   if (!res.ok) {
     throw new Error(
@@ -233,7 +236,7 @@ export async function saveAndVerifySmtpConfig(
     normalizedPort === 587 ? false : normalizedPort === 465 ? true : Boolean(input.secure);
   const res = await fetch('/api/email/smtp-config', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify({
       ...input,
       port: normalizedPort,
@@ -380,7 +383,7 @@ export async function pingSmtpConnection(input: {
 }): Promise<SmtpConnectionTestResult> {
   const res = await fetch('/api/email/smtp-ping', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(input),
   });
   const { data, nonJsonDetail } = await readJsonPayload(res);
@@ -464,7 +467,7 @@ export async function diagnoseSmtpConnection(input: {
   try {
     res = await fetch('/api/email/smtp-diagnose', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({
         host,
         port,
@@ -557,6 +560,7 @@ export async function diagnoseSmtpConnection(input: {
 export async function resetSmtpConfig(): Promise<SmtpStatusDto> {
   const res = await fetch('/api/email/smtp-reset', {
     method: 'POST',
+    headers: { ...getAuthHeaders() },
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -580,7 +584,7 @@ export async function sendEmailViaSmtp(
   try {
     res = await fetch('/api/email/send', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({
         to: payload.to,
         cc: payload.cc || '',
@@ -801,7 +805,9 @@ export function buildEmptySmtpMetrics30Days(): SmtpMetrics30Days {
 }
 
 export async function fetchSmtpLogs(): Promise<SmtpLogsResponse> {
-  const res = await fetch('/api/email/smtp-logs');
+  const res = await fetch('/api/email/smtp-logs', {
+    headers: { ...getAuthHeaders() },
+  });
   const data = (await res.json().catch(() => ({}))) as {
     logs?: SmtpActivityLogEntry[];
     metrics?: SmtpMetrics30Days;

@@ -194,12 +194,16 @@ export const DocumentActivityTrail: React.FC<DocumentActivityTrailProps> = ({
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                              em.deliveryChannel === 'smtp'
+                              em.deliveryChannel === 'smtp' || em.deliveryChannel === 'gmail_api'
                                 ? 'text-emerald-800 bg-[#E8F5EE]'
                                 : 'text-slate-700 bg-slate-100'
                             }`}
                           >
-                            {em.deliveryChannel === 'smtp' ? 'Sent via SMTP' : em.status}
+                            {em.deliveryChannel === 'gmail_api'
+                              ? 'Sent via Gmail'
+                              : em.deliveryChannel === 'smtp'
+                              ? 'Sent via SMTP'
+                              : em.status}
                             {expanded ? (
                               <ChevronUp className="h-3 w-3" />
                             ) : (
@@ -212,7 +216,9 @@ export const DocumentActivityTrail: React.FC<DocumentActivityTrailProps> = ({
                         </div>
                         <div className="mt-0.5 text-[10px] text-slate-500 tabular-nums">
                           {em.sentBy} ({em.fromEmail}) · {new Date(em.sentAt).toLocaleString('en-IN')}
-                          {em.smtpMessageId ? ` · SMTP ID: ${em.smtpMessageId}` : ''}
+                          {em.smtpMessageId
+                            ? ` · ${em.deliveryChannel === 'gmail_api' ? 'Gmail' : 'SMTP'} ID: ${em.smtpMessageId}`
+                            : ''}
                         </div>
                       </button>
 

@@ -24,7 +24,7 @@ export const DocumentActionBar: React.FC<DocumentActionBarProps> = ({
   lastSavedAt,
   saveDisabled = false,
 }) => {
-  const resolvedEmailLabel = emailLabel || (gmailComposeUrl ? 'SMTP Dispatch' : 'Email');
+  const resolvedEmailLabel = emailLabel || (gmailComposeUrl ? 'Send Email' : 'Email');
 
   return (
     <div className="flex flex-wrap items-center gap-2 no-print">

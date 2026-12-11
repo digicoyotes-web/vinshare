@@ -24,7 +24,265 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const HMAC_SECRET =
-  process.env.SMS_SIGNING_SECRET || 'fm-erp-sms-gateway-hmac-key-2025';
+  process.env.SESSION_SECRET ||
+  process.env.SMS_SIGNING_SECRET ||
+  crypto.randomBytes(32).toString('hex');
+
+interface ServerAuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  photoURL?: string | null;
+  provider: 'password' | 'google';
+}
+
+interface ClaimedAdminRecord {
+  name: string;
+  email: string;
+  salt: string;
+  hash: string;
+  createdAt: string;
+}
+
+const ADMIN_AUTH_STORE_PATH = path.join(os.tmpdir(), 'vinshar-erp-admin-auth.json');
+let claimedAdminRecord: ClaimedAdminRecord | null = (() => {
+  try {
+    if (fs.existsSync(ADMIN_AUTH_STORE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(ADMIN_AUTH_STORE_PATH, 'utf8')) as ClaimedAdminRecord;
+      if (parsed?.email && parsed?.salt && parsed?.hash) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore unreadable persisted admin auth file
+  }
+  return null;
+})();
+
+const FIREBASE_WEB_API_KEY: string = (() => {
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { apiKey?: string };
+      return String(parsed?.apiKey || '').trim();
+    }
+  } catch {
+    // Ignore missing firebase config
+  }
+  return '';
+})();
+
+function getEnvAdminPassword(): string {
+  return String(process.env.ERP_ADMIN_PASSWORD || '').trim();
+}
+
+function getEnvAdminEmail(): string {
+  return String(process.env.ERP_ADMIN_EMAIL || 'rohit.sharma@fmerp.in')
+    .trim()
+    .toLowerCase();
+}
+
+function hashPasswordScrypt(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+
+function verifyPasswordScrypt(password: string, salt: string, expectedHex: string): boolean {
+  try {
+    const actual = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (actual.length !== expected.length) return false;
+    return crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+function timingSafeCompareStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function signSessionToken(user: ServerAuthUser): string {
+  const payload = {
+    type: 'erp_session',
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    photoURL: user.photoURL || null,
+    provider: user.provider,
+    iat: Date.now(),
+    exp: Date.now() + 8 * 60 * 60 * 1000,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', HMAC_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySessionToken(token: string): ServerAuthUser | null {
+  try {
+    const [encoded, sig] = token.split('.');
+    if (!encoded || !sig) return null;
+    const expectedSig = crypto
+      .createHmac('sha256', HMAC_SECRET)
+      .update(encoded)
+      .digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      type?: string;
+      sub?: string;
+      email?: string;
+      name?: string;
+      role?: string;
+      photoURL?: string | null;
+      provider?: 'password' | 'google';
+      exp?: number;
+    };
+    if (payload.type !== 'erp_session' || !payload.email || !payload.exp || payload.exp < Date.now()) {
+      return null;
+    }
+    return {
+      id: payload.sub || 'USR-001',
+      email: payload.email,
+      name: payload.name || 'Super Admin',
+      role: payload.role || 'Super Admin',
+      photoURL: payload.photoURL || null,
+      provider: payload.provider === 'google' ? 'google' : 'password',
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function verifyFirebaseIdToken(idToken: string): Promise<ServerAuthUser | null> {
+  if (!FIREBASE_WEB_API_KEY || !idToken || idToken.length < 40) return null;
+  try {
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      users?: Array<{
+        localId?: string;
+        email?: string;
+        displayName?: string;
+        photoUrl?: string;
+        disabled?: boolean;
+      }>;
+    };
+    const fbUser = data.users?.[0];
+    if (!fbUser || fbUser.disabled || !fbUser.email) return null;
+    return {
+      id: fbUser.localId || 'USR-GOOGLE',
+      email: fbUser.email,
+      name: fbUser.displayName || fbUser.email.split('@')[0],
+      role: 'Super Admin',
+      photoURL: fbUser.photoUrl || null,
+      provider: 'google',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function signSitePortalToken(projectId: string, projectCode: string): {
+  token: string;
+  expiresAt: string;
+} {
+  const expiresMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const payload = {
+    type: 'site_portal',
+    jti: crypto.randomBytes(12).toString('base64url'),
+    projectId,
+    projectCode,
+    exp: expiresMs,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', HMAC_SECRET).update(encoded).digest('base64url');
+  return {
+    token: `${encoded}.${sig}`,
+    expiresAt: new Date(expiresMs).toISOString(),
+  };
+}
+
+function verifySitePortalToken(token: string): { projectId: string; projectCode: string } | null {
+  try {
+    const [encoded, sig] = token.split('.');
+    if (!encoded || !sig) return null;
+    const expectedSig = crypto
+      .createHmac('sha256', HMAC_SECRET)
+      .update(encoded)
+      .digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      type?: string;
+      projectId?: string;
+      projectCode?: string;
+      exp?: number;
+    };
+    if (
+      payload.type !== 'site_portal' ||
+      !payload.projectId ||
+      !payload.projectCode ||
+      !payload.exp ||
+      payload.exp < Date.now()
+    ) {
+      return null;
+    }
+    return {
+      projectId: payload.projectId,
+      projectCode: payload.projectCode,
+    };
+  } catch {
+    return null;
+  }
+}
+
+type AuthenticatedRequest = express.Request & { authUser?: ServerAuthUser };
+
+async function requireAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): Promise<void> {
+  const authHeader = String(req.headers.authorization || '');
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    res.status(401).json({
+      error: 'UNAUTHORIZED',
+      message: 'Authentication required. Please sign in to Vinshar ERP.',
+    });
+    return;
+  }
+  const token = match[1].trim();
+  const sessionUser = verifySessionToken(token);
+  if (sessionUser) {
+    (req as AuthenticatedRequest).authUser = sessionUser;
+    next();
+    return;
+  }
+  const fbUser = await verifyFirebaseIdToken(token);
+  if (fbUser) {
+    (req as AuthenticatedRequest).authUser = fbUser;
+    next();
+    return;
+  }
+  res.status(401).json({
+    error: 'UNAUTHORIZED',
+    message: 'Session expired or invalid. Please sign in again.',
+  });
+}
 
 function signChallengeToken(payload: Record<string, unknown>): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -2042,13 +2300,196 @@ export function createApiApp(): express.Express {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      service: 'Facility Management ERP SMS Gateway',
-      mode: 'sandbox-carrier',
+      service: 'Facility Management ERP API',
+      mode: 'authenticated',
       timestamp: new Date().toISOString(),
     });
   });
 
-  app.post('/api/sms/send', (req, res) => {
+  // =========================================================================
+  // Authentication & Access Control Endpoints
+  // =========================================================================
+  app.get('/api/auth/status', (_req, res) => {
+    const hasEnvPassword = Boolean(getEnvAdminPassword());
+    const hasClaimed = Boolean(claimedAdminRecord);
+    res.json({
+      needsSetup: !hasEnvPassword && !hasClaimed,
+      passwordConfigured: hasEnvPassword || hasClaimed,
+      googleSignInAvailable: Boolean(FIREBASE_WEB_API_KEY),
+      adminEmailHint: claimedAdminRecord?.email || getEnvAdminEmail(),
+    });
+  });
+
+  app.post('/api/auth/setup', (req, res) => {
+    if (getEnvAdminPassword() || claimedAdminRecord) {
+      return res.status(403).json({
+        error: 'SETUP_LOCKED',
+        message: 'Administrator access is already initialized. Please sign in with your credentials.',
+      });
+    }
+    const rawName = String(req.body?.name || 'Rohit Sharma').trim().slice(0, 80);
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const rawPassword = String(req.body?.password || '');
+
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      return res.status(400).json({
+        error: 'INVALID_EMAIL',
+        message: 'Please provide a valid work email address.',
+      });
+    }
+    if (rawPassword.length < 8) {
+      return res.status(400).json({
+        error: 'WEAK_PASSWORD',
+        message: 'Admin password must be at least 8 characters long.',
+      });
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashPasswordScrypt(rawPassword, salt);
+    claimedAdminRecord = {
+      name: rawName || 'Super Admin',
+      email: rawEmail,
+      salt,
+      hash,
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      fs.writeFileSync(ADMIN_AUTH_STORE_PATH, JSON.stringify(claimedAdminRecord), { mode: 0o600 });
+    } catch {
+      // Ignore write failures in read-only serverless directories
+    }
+
+    const user: ServerAuthUser = {
+      id: 'USR-001',
+      email: claimedAdminRecord.email,
+      name: claimedAdminRecord.name,
+      role: 'Super Admin',
+      provider: 'password',
+    };
+    const token = signSessionToken(user);
+    return res.status(201).json({ ok: true, token, user });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const rawPassword = String(req.body?.password || '');
+
+    if (!rawEmail || !rawPassword) {
+      return res.status(400).json({
+        error: 'MISSING_CREDENTIALS',
+        message: 'Email and password are required.',
+      });
+    }
+
+    const envPassword = getEnvAdminPassword();
+    if (envPassword) {
+      const expectedEmail = getEnvAdminEmail();
+      if (rawEmail !== expectedEmail || !timingSafeCompareStrings(rawPassword, envPassword)) {
+        return res.status(401).json({
+          error: 'INVALID_CREDENTIALS',
+          message: 'Incorrect email or password.',
+        });
+      }
+      const user: ServerAuthUser = {
+        id: 'USR-001',
+        email: expectedEmail,
+        name: 'Rohit Sharma',
+        role: 'Super Admin',
+        provider: 'password',
+      };
+      return res.json({ ok: true, token: signSessionToken(user), user });
+    }
+
+    if (!claimedAdminRecord) {
+      return res.status(409).json({
+        error: 'SETUP_REQUIRED',
+        message: 'Admin password has not been initialized yet. Complete first-run setup first.',
+      });
+    }
+
+    if (
+      rawEmail !== claimedAdminRecord.email.toLowerCase() ||
+      !verifyPasswordScrypt(rawPassword, claimedAdminRecord.salt, claimedAdminRecord.hash)
+    ) {
+      return res.status(401).json({
+        error: 'INVALID_CREDENTIALS',
+        message: 'Incorrect email or password.',
+      });
+    }
+
+    const user: ServerAuthUser = {
+      id: 'USR-001',
+      email: claimedAdminRecord.email,
+      name: claimedAdminRecord.name,
+      role: 'Super Admin',
+      provider: 'password',
+    };
+    return res.json({ ok: true, token: signSessionToken(user), user });
+  });
+
+  app.post('/api/auth/google', async (req, res) => {
+    const idToken = String(req.body?.idToken || '').trim();
+    if (!idToken) {
+      return res.status(400).json({
+        error: 'MISSING_ID_TOKEN',
+        message: 'Google ID token is required.',
+      });
+    }
+    const verifiedUser = await verifyFirebaseIdToken(idToken);
+    if (!verifiedUser) {
+      return res.status(401).json({
+        error: 'INVALID_GOOGLE_TOKEN',
+        message: 'Could not verify your Google account token. Please try signing in again.',
+      });
+    }
+    return res.json({
+      ok: true,
+      token: signSessionToken(verifiedUser),
+      user: verifiedUser,
+    });
+  });
+
+  app.get('/api/auth/me', requireAuth, (req, res) => {
+    res.json({
+      authenticated: true,
+      user: (req as AuthenticatedRequest).authUser,
+    });
+  });
+
+  // =========================================================================
+  // Signed Site Portal QR Token Endpoints (Authenticated)
+  // =========================================================================
+  app.post('/api/portal/site-token', requireAuth, (req, res) => {
+    const projectId = String(req.body?.projectId || '').trim();
+    const projectCode = String(req.body?.projectCode || '').trim();
+    if (!projectId || !projectCode) {
+      return res.status(400).json({
+        error: 'INVALID_PROJECT',
+        message: 'Valid projectId and projectCode are required to generate a signed site token.',
+      });
+    }
+    const signed = signSitePortalToken(projectId, projectCode);
+    return res.json(signed);
+  });
+
+  app.get('/api/portal/verify-token', requireAuth, (req, res) => {
+    const token = String(req.query.token || '').trim();
+    const verified = verifySitePortalToken(token);
+    if (!verified) {
+      return res.status(401).json({
+        valid: false,
+        error: 'INVALID_PORTAL_TOKEN',
+        message: 'This site portal token is invalid or expired.',
+      });
+    }
+    return res.json({
+      valid: true,
+      projectId: verified.projectId,
+      projectCode: verified.projectCode,
+    });
+  });
+
+  app.post('/api/sms/send', requireAuth, (req, res) => {
     expireStaleChallenges();
     const {
       phone,
@@ -2165,7 +2606,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.get('/api/sms/inbox', (req, res) => {
+  app.get('/api/sms/inbox', requireAuth, (req, res) => {
     expireStaleChallenges();
     const phoneFilter = req.query.phone ? normalizePhone(String(req.query.phone)) : '';
     const nowIso = new Date().toISOString();
@@ -2329,10 +2770,22 @@ export function createApiApp(): express.Express {
     });
   };
 
-  app.post('/api/sms/receive', handleInboundReceive);
-  app.post('/api/sms/webhook', handleInboundReceive);
+  app.post('/api/sms/receive', requireAuth, handleInboundReceive);
+  app.post('/api/sms/webhook', (req, res, next) => {
+    const webhookSecret = String(process.env.SMS_WEBHOOK_SECRET || '').trim();
+    if (webhookSecret) {
+      const provided = String(req.headers['x-webhook-secret'] || '').trim();
+      if (provided && timingSafeCompareStrings(provided, webhookSecret)) {
+        next();
+        return;
+      }
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid webhook secret.' });
+      return;
+    }
+    void requireAuth(req, res, next);
+  }, handleInboundReceive);
 
-  app.post('/api/sms/verify', (req, res) => {
+  app.post('/api/sms/verify', requireAuth, (req, res) => {
     expireStaleChallenges();
     const { messageId, phone, code, entityId, challengeToken } = req.body ?? {};
     const trimmedCode = String(code || '').trim();
@@ -2477,7 +2930,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.get('/api/sms/verifications', (_req, res) => {
+  app.get('/api/sms/verifications', requireAuth, (_req, res) => {
     expireStaleChallenges();
     const outbound = smsMessages.filter((m) => m.direction === 'outbound');
     const inbound = smsMessages.filter((m) => m.direction === 'inbound');
@@ -2497,12 +2950,13 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.get('/api/sms/logs', (_req, res) => {
+  app.get('/api/sms/logs', requireAuth, (_req, res) => {
     expireStaleChallenges();
     res.json({ events: smsAuditEvents });
   });
 
-  // Live SMTP Mail Server Endpoints (Nodemailer)
+  // Live SMTP Mail Server Endpoints (Nodemailer) — All protected by requireAuth
+  app.use('/api/email', requireAuth);
   app.get('/api/email/smtp-status', (_req, res) => {
     const { diagnostics } = parseEnvSmtpState();
     res.json({

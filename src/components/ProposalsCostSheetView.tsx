@@ -556,7 +556,7 @@ export const ProposalsCostSheetView: React.FC<ProposalsCostSheetViewProps> = ({
             onOpenEmail={handleOpenProposalEmail}
             onDownloadPdf={handleDownloadProposalPdf}
             gmailComposeUrl={proposalGmailUrl}
-            emailLabel="SMTP Dispatch"
+            emailLabel="Send Email"
             versionCount={activeProposal.versions.length}
             lastSavedAt={activeSavedAt}
           />

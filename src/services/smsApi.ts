@@ -3,6 +3,7 @@ import type {
   SmsMessageDto,
   SmsVerificationStats,
 } from '../types/erp';
+import { getAuthHeaders } from './authApi';
 
 export interface SendSmsPayload {
   phone: string;
@@ -354,7 +355,15 @@ function saveStore(store: LocalSmsStore) {
 
 async function tryApiJson<T>(url: string, init?: RequestInit): Promise<{ ok: true; status: number; data: T } | { ok: false }> {
   try {
-    const res = await fetch(url, init);
+    const mergedHeaders = new Headers(init?.headers || {});
+    const authHeaders = getAuthHeaders();
+    for (const [key, val] of Object.entries(authHeaders)) {
+      mergedHeaders.set(key, val);
+    }
+    const res = await fetch(url, {
+      ...init,
+      headers: mergedHeaders,
+    });
     if (res.status === 404 || res.status === 405 || res.status >= 500) {
       return { ok: false };
     }
