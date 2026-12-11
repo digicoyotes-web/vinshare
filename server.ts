@@ -758,7 +758,7 @@ function parseEnvSmtpState(): {
     port,
     parseBoolEnv(secureEntry.value, port === 465)
   ).secure;
-  const user = validUser ? userEntry.value : 'thedigitalcoyotes@gmail.com';
+  const user = validUser ? userEntry.value : 'digicoyotes@gmail.com';
   const pass = validPass ? normalizeSmtpPassword(host, passEntry.value) : '';
   const fromName =
     fromNameEntry.value && !/^\d+$/.test(fromNameEntry.value)
@@ -767,7 +767,7 @@ function parseEnvSmtpState(): {
   const fromEmail =
     fromEmailEntry.value && fromEmailEntry.value.includes('@')
       ? fromEmailEntry.value
-      : user || 'thedigitalcoyotes@gmail.com';
+      : user || 'digicoyotes@gmail.com';
 
   return {
     config: {
@@ -3430,6 +3430,332 @@ export function createApiApp(): express.Express {
         debuggingClues: diag.debuggingClues,
         suggestedFix: diag.suggestedFix,
         logEntryId: logged.id,
+      });
+    }
+  });
+
+  // =========================================================================
+  // Direct Server HTTPS Mail (Zero SMTP & Zero Firebase Sign-In per user)
+  // Protected by app.use('/api/email', requireAuth) above.
+  // =========================================================================
+  const getDirectMailConfig = () => {
+    const gmailClientId = String(process.env.GMAIL_CLIENT_ID || '').trim();
+    const gmailClientSecret = String(process.env.GMAIL_CLIENT_SECRET || '').trim();
+    const gmailRefreshToken = String(process.env.GMAIL_REFRESH_TOKEN || '').trim();
+    const gmailSender =
+      String(process.env.GMAIL_SENDER_EMAIL || process.env.DIRECT_MAIL_FROM || 'digicoyotes@gmail.com').trim();
+    const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+    const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+    const directFrom = String(process.env.DIRECT_MAIL_FROM || 'digicoyotes@gmail.com').trim();
+    const directFromName = String(
+      process.env.DIRECT_MAIL_FROM_NAME || 'Vinshar Facility Management ERP'
+    ).trim();
+
+    if (gmailClientId && gmailClientSecret && gmailRefreshToken) {
+      return {
+        configured: true,
+        provider: 'gmail_rest' as const,
+        providerLabel: 'Gmail REST API (Server HTTPS)',
+        fromEmail: gmailSender,
+        fromName: directFromName,
+        gmailClientId,
+        gmailClientSecret,
+        gmailRefreshToken,
+      };
+    }
+    if (brevoKey) {
+      return {
+        configured: true,
+        provider: 'brevo' as const,
+        providerLabel: 'Brevo HTTPS API',
+        fromEmail: directFrom,
+        fromName: directFromName,
+        brevoKey,
+      };
+    }
+    if (resendKey) {
+      return {
+        configured: true,
+        provider: 'resend' as const,
+        providerLabel: 'Resend HTTPS API',
+        fromEmail: directFrom,
+        fromName: directFromName,
+        resendKey,
+      };
+    }
+    return {
+      configured: false,
+      provider: 'none' as const,
+      providerLabel: 'Not Configured',
+      fromEmail: directFrom,
+      fromName: directFromName,
+    };
+  };
+
+  const buildMimeBase64Url = (input: {
+    fromName: string;
+    fromEmail: string;
+    to: string;
+    cc?: string;
+    subject: string;
+    text: string;
+    attachments: Array<{ filename: string; contentBase64: string; contentType: string }>;
+  }): string => {
+    const boundary = `vinshar_mime_${crypto.randomBytes(8).toString('hex')}`;
+    const safeName = input.fromName.replace(/[\r\n"]/g, '');
+    const safeFrom = input.fromEmail.replace(/[\r\n]/g, '');
+    const safeTo = input.to.replace(/[\r\n]/g, '');
+    const safeCc = (input.cc || '').replace(/[\r\n]/g, '');
+    const safeSubject = input.subject.replace(/[\r\n]/g, '');
+
+    const headers = [
+      `From: "${safeName}" <${safeFrom}>`,
+      `To: ${safeTo}`,
+      ...(safeCc ? [`Cc: ${safeCc}`] : []),
+      `Subject: =?UTF-8?B?${Buffer.from(safeSubject, 'utf8').toString('base64')}?=`,
+      'MIME-Version: 1.0',
+    ];
+
+    let raw = '';
+    if (input.attachments.length === 0) {
+      headers.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
+      raw = `${headers.join('\r\n')}\r\n\r\n${Buffer.from(input.text, 'utf8').toString('base64')}`;
+    } else {
+      headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
+      const parts: string[] = [
+        `--${boundary}\r\nContent-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(input.text, 'utf8').toString('base64')}`,
+      ];
+      for (const att of input.attachments) {
+        const cleanFile = att.filename.replace(/[\r\n"]/g, '');
+        parts.push(
+          `--${boundary}\r\nContent-Type: ${att.contentType}; name="${cleanFile}"\r\nContent-Disposition: attachment; filename="${cleanFile}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${att.contentBase64}`
+        );
+      }
+      parts.push(`--${boundary}--`);
+      raw = `${headers.join('\r\n')}\r\n\r\n${parts.join('\r\n')}`;
+    }
+
+    return Buffer.from(raw, 'utf8').toString('base64url');
+  };
+
+  app.get('/api/email/direct-status', (_req, res) => {
+    const cfg = getDirectMailConfig();
+    res.json({
+      configured: cfg.configured,
+      provider: cfg.provider,
+      providerLabel: cfg.providerLabel,
+      fromEmail: cfg.fromEmail,
+      fromName: cfg.fromName,
+    });
+  });
+
+  app.post('/api/email/direct-send', async (req, res) => {
+    const cfg = getDirectMailConfig();
+    const body = req.body ?? {};
+    const to = String(body.to || '').trim();
+    const cc = String(body.cc || '').trim();
+    const subject = String(body.subject || '').trim();
+    const text = String(body.body || '').trim();
+    const rawAttachments: unknown[] = Array.isArray(body.attachments) ? body.attachments : [];
+
+    if (!cfg.configured) {
+      return res.status(400).json({
+        error: 'DIRECT_MAIL_NOT_CONFIGURED',
+        message:
+          'Direct HTTPS Mail is not configured on the server yet. Add BREVO_API_KEY (or GMAIL_CLIENT_ID + GMAIL_CLIENT_SECRET + GMAIL_REFRESH_TOKEN) in Vercel / Secrets environment variables.',
+      });
+    }
+
+    if (!to || !subject || !text) {
+      return res.status(400).json({
+        error: 'INVALID_EMAIL_PAYLOAD',
+        message: 'Recipient email (To), Subject, and Message Body are required.',
+      });
+    }
+
+    const attachments = rawAttachments
+      .filter(
+        (att): att is { filename: string; contentBase64: string; contentType?: string } =>
+          Boolean(
+            att &&
+              typeof att === 'object' &&
+              typeof (att as { filename?: unknown }).filename === 'string' &&
+              typeof (att as { contentBase64?: unknown }).contentBase64 === 'string'
+          )
+      )
+      .map((att) => ({
+        filename: att.filename.replace(/[\r\n]/g, ''),
+        contentBase64: att.contentBase64,
+        contentType: att.contentType || 'application/pdf',
+      }));
+
+    try {
+      let messageId = '';
+
+      if (cfg.provider === 'gmail_rest') {
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: cfg.gmailClientId,
+            client_secret: cfg.gmailClientSecret,
+            refresh_token: cfg.gmailRefreshToken,
+            grant_type: 'refresh_token',
+          }),
+        });
+        const tokenData = (await tokenRes.json().catch(() => ({}))) as {
+          access_token?: string;
+          error_description?: string;
+          error?: string;
+        };
+        if (!tokenRes.ok || !tokenData.access_token) {
+          throw new Error(
+            tokenData.error_description || tokenData.error || 'Failed to refresh Gmail OAuth access token.'
+          );
+        }
+        const raw = buildMimeBase64Url({
+          fromName: cfg.fromName,
+          fromEmail: cfg.fromEmail,
+          to,
+          cc: cc || undefined,
+          subject,
+          text,
+          attachments,
+        });
+        const sendRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ raw }),
+        });
+        const sendData = (await sendRes.json().catch(() => ({}))) as {
+          id?: string;
+          error?: { message?: string };
+        };
+        if (!sendRes.ok) {
+          throw new Error(sendData.error?.message || `Gmail API rejected dispatch (HTTP ${sendRes.status}).`);
+        }
+        messageId = sendData.id || `gmail-${Date.now()}`;
+      } else if (cfg.provider === 'brevo') {
+        const toList = to
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean)
+          .map((email) => ({ email }));
+        const ccList = cc
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean)
+          .map((email) => ({ email }));
+        const sendRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': cfg.brevoKey,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            sender: { name: cfg.fromName, email: cfg.fromEmail },
+            to: toList,
+            ...(ccList.length > 0 ? { cc: ccList } : {}),
+            subject,
+            textContent: text,
+            ...(attachments.length > 0
+              ? {
+                  attachment: attachments.map((a) => ({
+                    name: a.filename,
+                    content: a.contentBase64,
+                  })),
+                }
+              : {}),
+          }),
+        });
+        const sendData = (await sendRes.json().catch(() => ({}))) as {
+          messageId?: string;
+          message?: string;
+        };
+        if (!sendRes.ok) {
+          throw new Error(sendData.message || `Brevo API rejected dispatch (HTTP ${sendRes.status}).`);
+        }
+        messageId = sendData.messageId || `brevo-${Date.now()}`;
+      } else if (cfg.provider === 'resend') {
+        const toList = to
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean);
+        const ccList = cc
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean);
+        const sendRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: `${cfg.fromName} <${cfg.fromEmail}>`,
+            to: toList,
+            ...(ccList.length > 0 ? { cc: ccList } : {}),
+            subject,
+            text,
+            ...(attachments.length > 0
+              ? {
+                  attachments: attachments.map((a) => ({
+                    filename: a.filename,
+                    content: a.contentBase64,
+                  })),
+                }
+              : {}),
+          }),
+        });
+        const sendData = (await sendRes.json().catch(() => ({}))) as {
+          id?: string;
+          message?: string;
+        };
+        if (!sendRes.ok) {
+          throw new Error(sendData.message || `Resend API rejected dispatch (HTTP ${sendRes.status}).`);
+        }
+        messageId = sendData.id || `resend-${Date.now()}`;
+      }
+
+      pushSmtpActivityLog({
+        eventType: 'Send Email',
+        to,
+        cc: cc || undefined,
+        from: cfg.fromEmail,
+        subject,
+        status: 'Sent',
+        messageId,
+        smtpHost: cfg.providerLabel,
+        response: `Delivered via ${cfg.providerLabel}`,
+        attachmentCount: attachments.length,
+      });
+
+      return res.json({
+        ok: true,
+        messageId,
+        fromEmail: cfg.fromEmail,
+        provider: cfg.providerLabel,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Direct HTTPS email dispatch failed.';
+      pushSmtpActivityLog({
+        eventType: 'Send Email',
+        to,
+        cc: cc || undefined,
+        from: cfg.fromEmail,
+        subject,
+        status: 'Failed',
+        smtpHost: cfg.providerLabel,
+        errorMessage: msg,
+        attachmentCount: attachments.length,
+      });
+      return res.status(422).json({
+        error: 'DIRECT_MAIL_FAILED',
+        message: msg,
       });
     }
   });

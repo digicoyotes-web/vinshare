@@ -124,7 +124,7 @@ export function buildMailtoFallbackHref(params: {
   return `mailto:${encodeURIComponent(params.to.trim())}${query ? `?${query}` : ''}`;
 }
 
-export const DEFAULT_SENDING_EMAIL = 'thedigitalcoyotes@gmail.com';
+export const DEFAULT_SENDING_EMAIL = 'digicoyotes@gmail.com';
 
 export interface RenderedEmailTemplateResult {
   rendered: string;
@@ -824,5 +824,78 @@ export async function fetchSmtpLogs(): Promise<SmtpLogsResponse> {
       : buildEmptySmtpMetrics30Days(),
   };
 }
+
+export interface DirectMailStatusDto {
+  configured: boolean;
+  provider: 'gmail_rest' | 'brevo' | 'resend' | 'none';
+  providerLabel: string;
+  fromEmail: string;
+  fromName: string;
+}
+
+export async function fetchDirectMailStatus(): Promise<DirectMailStatusDto> {
+  const res = await fetch('/api/email/direct-status', {
+    headers: { ...getAuthHeaders() },
+  });
+  const data = (await res.json().catch(() => ({}))) as Partial<DirectMailStatusDto>;
+  if (!res.ok || typeof data.configured !== 'boolean') {
+    return {
+      configured: false,
+      provider: 'none',
+      providerLabel: 'Not Configured',
+      fromEmail: DEFAULT_SENDING_EMAIL,
+      fromName: 'Vinshar Facility Management ERP',
+    };
+  }
+  return {
+    configured: data.configured,
+    provider: data.provider || 'none',
+    providerLabel: data.providerLabel || 'Direct HTTPS Mail',
+    fromEmail: data.fromEmail || DEFAULT_SENDING_EMAIL,
+    fromName: data.fromName || 'Vinshar Facility Management ERP',
+  };
+}
+
+export async function sendEmailViaDirectApi(
+  payload: SendSmtpEmailInput
+): Promise<{ ok: true; messageId: string; fromEmail: string; provider: string }> {
+  const encodedAttachments = await Promise.all(
+    (payload.attachments || []).map(async (att) => ({
+      filename: att.filename,
+      contentBase64: await blobToBase64(att.blob),
+      contentType: att.contentType || att.blob.type || 'application/pdf',
+    }))
+  );
+
+  const res = await fetch('/api/email/direct-send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({
+      to: payload.to,
+      cc: payload.cc || '',
+      subject: payload.subject,
+      body: payload.body,
+      attachments: encodedAttachments,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    messageId?: string;
+    fromEmail?: string;
+    provider?: string;
+    message?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.message || data.error || `Direct email dispatch failed (HTTP ${res.status}).`);
+  }
+  return {
+    ok: true,
+    messageId: data.messageId || `direct-${Date.now()}`,
+    fromEmail: data.fromEmail || DEFAULT_SENDING_EMAIL,
+    provider: data.provider || 'Direct HTTPS Mail',
+  };
+}
+
 
 
