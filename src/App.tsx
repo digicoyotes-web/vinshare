@@ -998,70 +998,79 @@ export default function App() {
     );
   }
 
+  const activeNavMeta = NAV_ITEMS.find((item) => item.id === activeNav);
+  const activeFirstName = (activeUser.name || 'Admin').split(' ')[0];
+
   return (
-    <div className="min-h-screen flex bg-[#F3F6FA] text-[#14263D]">
+    <div className="min-h-screen flex bg-[#F5F6FA] text-[#111827]">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Primary Navy Sidebar */}
+      {/* Light Minimalist Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col bg-[#14263D] text-white transition-all duration-200 lg:static ${
+        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col bg-[#F8F9FC] border-r border-[#EAECEF] text-[#374151] transition-all duration-200 lg:static ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${sidebarOpen ? 'w-64' : 'w-[72px]'}`}
+        } ${sidebarOpen ? 'w-[248px]' : 'w-[76px]'}`}
       >
-        {/* Brand Header with Preloaded Vinshar Logo */}
-        <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-white/10">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* Brand Header + Collapse Toggle */}
+        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {sidebarOpen ? (
-              <div className="w-full rounded-lg bg-slate-50/95 ring-1 ring-white/15 px-2.5 py-2">
+              <div className="min-w-0 flex-1">
                 <img
                   src="/assets/aistudio/vinsharelogo_e0a967bd.png"
                   alt="Vinshar Integrated Services Pvt. Ltd."
-                  width={184}
-                  height={40}
+                  width={156}
+                  height={34}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
-                  className="h-9 w-auto max-w-full object-contain block"
+                  className="h-8 w-auto max-w-[162px] object-contain block"
                 />
-                <div className="text-[10px] font-semibold tracking-wide text-slate-600 uppercase mt-1 pl-0.5">
-                  Facility Management ERP
-                </div>
               </div>
             ) : (
               <div
-                className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50/95 ring-1 ring-white/15 p-1 overflow-hidden shrink-0"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#E6E8EE] p-1 overflow-hidden shrink-0"
                 title="Vinshar Integrated Services Pvt. Ltd."
               >
                 <img
                   src="/assets/aistudio/vinsharelogo_e0a967bd.png"
                   alt="Vinshar Logo"
-                  width={32}
-                  height={32}
+                  width={28}
+                  height={28}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
-                  className="h-8 w-8 object-cover object-left block"
+                  className="h-7 w-7 object-cover object-left block"
                 />
               </div>
             )}
           </div>
+
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden text-slate-300 hover:text-white shrink-0"
+            onClick={() => {
+              if (window.innerWidth < 1024) {
+                setMobileMenuOpen(false);
+              } else {
+                setSidebarOpen(!sidebarOpen);
+              }
+            }}
+            aria-label="Toggle sidebar"
+            className="rounded-lg p-1.5 text-[#6B7280] hover:bg-white hover:text-[#111827] transition-colors shrink-0"
           >
-            <X className="h-5 w-5" />
+            {mobileMenuOpen ? <X className="h-4 w-4 lg:hidden" /> : null}
+            <Menu className={`h-4 w-4 ${mobileMenuOpen ? 'hidden lg:block' : 'block'}`} />
           </button>
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
@@ -1074,18 +1083,22 @@ export default function App() {
                   setMobileMenuOpen(false);
                 }}
                 title={item.label}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13px] transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#2463EB] text-white'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#111827] font-semibold border border-[#E6E8EE] shadow-[0_1px_3px_rgba(15,23,42,0.05)]'
+                    : 'text-[#4B5563] font-medium border border-transparent hover:bg-white/70 hover:text-[#111827]'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon
+                    className={`h-[17px] w-[17px] shrink-0 ${
+                      isActive ? 'text-[#111827]' : 'text-[#6B7280]'
+                    }`}
+                  />
                   {sidebarOpen && <span className="truncate">{item.label}</span>}
                 </span>
                 {sidebarOpen && item.id === 'sms' && smsStats.pendingVerification > 0 && (
-                  <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 tabular-nums">
+                  <span className="rounded-md bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 tabular-nums">
                     {smsStats.pendingVerification}
                   </span>
                 )}
@@ -1094,55 +1107,109 @@ export default function App() {
           })}
         </nav>
 
-        {/* Architectural Skyline Footer Accent */}
-        {sidebarOpen && (
-          <div className="pointer-events-none px-3 pt-2 opacity-20">
-            <svg viewBox="0 0 240 52" className="w-full h-12 fill-sky-300">
-              <rect x="8" y="24" width="16" height="28" />
-              <rect x="28" y="12" width="22" height="40" />
-              <rect x="54" y="20" width="14" height="32" />
-              <rect x="74" y="6" width="24" height="46" />
-              <rect x="104" y="18" width="18" height="34" />
-              <rect x="128" y="10" width="26" height="42" />
-              <rect x="160" y="22" width="16" height="30" />
-              <rect x="182" y="14" width="22" height="38" />
-              <rect x="210" y="26" width="20" height="26" />
-            </svg>
+        {/* Pinned Bottom User Profile Card */}
+        <div className="p-3 mt-auto">
+          <div
+            className={`flex items-center justify-between gap-2 rounded-2xl bg-white border border-[#E8EAEE] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+              sidebarOpen ? 'p-2.5' : 'p-1.5 flex-col'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('users');
+                setMobileMenuOpen(false);
+              }}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl hover:opacity-90 transition-opacity"
+              title={`${activeUser.name} · ${activeUser.role}`}
+            >
+              {authSession.user?.photoURL ? (
+                <img
+                  src={authSession.user.photoURL}
+                  alt={activeUser.name}
+                  width={36}
+                  height={36}
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-9 rounded-full object-cover border border-[#E8EAEE] shrink-0"
+                />
+              ) : !avatarFailed ? (
+                <img
+                  src={avatarImg}
+                  alt={activeUser.name}
+                  width={36}
+                  height={36}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-9 w-9 rounded-full object-cover border border-[#E8EAEE] shrink-0"
+                />
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white shrink-0">
+                  {activeUser.name
+                    .split(' ')
+                    .map((n) => n[0])
+                    .join('')
+                    .slice(0, 2)}
+                </div>
+              )}
+              {sidebarOpen && (
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[13px] font-semibold text-[#111827] truncate">
+                    {activeUser.name}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280] truncate">{activeUser.role}</div>
+                </div>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void logoutErpSession();
+              }}
+              title="Sign out of Vinshar ERP"
+              aria-label="Sign out"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
-        )}
+        </div>
       </aside>
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 py-3 no-print">
-          <div className="flex items-center gap-3 flex-1 max-w-xl">
+        {/* Clean Airy Top Bar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-[#F5F6FA]/92 backdrop-blur-sm px-5 sm:px-7 py-4 no-print">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => {
-                if (window.innerWidth < 1024) {
-                  setMobileMenuOpen(!mobileMenuOpen);
-                } else {
-                  setSidebarOpen(!sidebarOpen);
-                }
-              }}
-              aria-label="Toggle navigation"
-              className="rounded-lg p-2 text-slate-600 hover:bg-[#F3F6FA]"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Open navigation menu"
+              className="lg:hidden rounded-xl border border-[#E6E8EE] bg-white p-2 text-[#4B5563] hover:text-[#111827] shrink-0"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <div className="relative flex-1">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <h1 className="font-display text-lg sm:text-[22px] font-semibold tracking-tight text-[#111827] truncate">
+              {activeNav === 'dashboard'
+                ? `Hey ${activeFirstName}, welcome back!`
+                : activeNavMeta?.label || 'Vinshar ERP'}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {/* Rounded Pill Global Search */}
+            <div className="relative hidden md:block w-64 lg:w-80">
+              <Search className="h-4 w-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={globalQuery}
                 onChange={(e) => setGlobalQuery(e.target.value)}
-                placeholder="Search clients, proposals, projects, invoices..."
-                className="w-full rounded-lg border border-slate-200 bg-[#F3F6FA] pl-9 pr-3 py-2 text-xs text-[#14263D] placeholder:text-slate-400 focus:border-[#2463EB] focus:bg-white focus:outline-none"
+                placeholder="Search clients, proposals, invoices..."
+                className="w-full rounded-full border border-[#E6E8EE] bg-white pl-10 pr-4 py-2 text-[13px] text-[#111827] placeholder:text-[#9CA3AF] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus:border-[#6366F1] focus:outline-none transition-colors"
               />
               {searchResults.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 rounded-lg border border-slate-200 bg-white shadow-lg z-40 divide-y divide-slate-100">
+                <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-[#E6E8EE] bg-white shadow-lg z-40 divide-y divide-[#F3F4F6] overflow-hidden">
                   {searchResults.map((res, idx) => (
                     <button
                       key={`${res.label}-${idx}`}
@@ -1151,88 +1218,90 @@ export default function App() {
                         setActiveNav(res.nav);
                         setGlobalQuery('');
                       }}
-                      className="w-full text-left px-3.5 py-2.5 text-xs hover:bg-[#F3F6FA] flex items-center justify-between"
+                      className="w-full text-left px-4 py-2.5 text-xs hover:bg-[#F8F9FC] flex items-center justify-between gap-2"
                     >
-                      <span className="font-semibold text-[#14263D]">{res.label}</span>
-                      <span className="text-[11px] text-slate-500">{res.meta}</span>
+                      <span className="font-semibold text-[#111827] truncate">{res.label}</span>
+                      <span className="text-[11px] text-[#6B7280] shrink-0">{res.meta}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
-          </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+            {/* SMS Inbox Quick Action */}
             <button
               type="button"
               onClick={() => openSmsInbox()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F3F6FA] px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-100 whitespace-nowrap shrink-0"
+              aria-label="Open SMS Inbox"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E8EE] bg-white px-3.5 py-2 text-xs font-medium text-[#374151] shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#D1D5DB] hover:text-[#111827] transition-colors whitespace-nowrap shrink-0"
             >
-              <Smartphone className="h-4 w-4 text-[#2463EB]" />
+              <Smartphone className="h-3.5 w-3.5 text-[#6366F1]" />
               <span className="hidden sm:inline">SMS Inbox</span>
             </button>
 
-            {/* Notifications */}
+            {/* Circular Notifications Bell */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setNotificationsOpen(!notificationsOpen)}
                 aria-label="Notifications"
-                className="relative rounded-lg p-2 text-slate-600 hover:bg-[#F3F6FA]"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E6E8EE] bg-white text-[#374151] shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#D1D5DB] hover:text-[#111827] transition-colors"
               >
-                <Bell className="h-5 w-5" />
+                <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
                 {unreadSmtpAlerts > 0 ? (
-                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white tabular-nums">
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-[#F5F6FA]">
                     {unreadSmtpAlerts}
                   </span>
                 ) : (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-600" />
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-[#F5F6FA]">
+                    2
+                  </span>
                 )}
               </button>
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#14263D]">
-                    <span>ERP, SMTP & SMS Alerts</span>
+                <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#E6E8EE] bg-white shadow-xl z-40 overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-[#F3F4F6] px-4 py-3 text-xs font-semibold text-[#111827]">
+                    <span>ERP, SMTP &amp; SMS Alerts</span>
                     {unreadSmtpAlerts > 0 && (
                       <button
                         type="button"
                         onClick={() => markAllSmtpNotificationsRead()}
-                        className="text-[11px] font-medium text-[#2463EB] hover:underline"
+                        className="text-[11px] font-medium text-[#6366F1] hover:underline"
                       >
                         Mark all read
                       </button>
                     )}
                   </div>
-                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 text-xs">
+                  <div className="max-h-96 overflow-y-auto divide-y divide-[#F3F4F6] text-xs">
                     {smtpNotifications.map((alert) => (
                       <div key={alert.id} className="px-4 py-3 bg-rose-50/40 hover:bg-rose-50/70">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-semibold uppercase tracking-wide text-[#DC2626]">
                             {alert.failureCategory}
                           </span>
-                          <span className="text-[10px] text-slate-400 tabular-nums">
+                          <span className="text-[10px] text-[#9CA3AF] tabular-nums">
                             {new Date(alert.timestamp).toLocaleTimeString('en-IN', {
                               hour: '2-digit',
                               minute: '2-digit',
                             })}
                           </span>
                         </div>
-                        <div className="font-semibold text-[#14263D] mt-0.5">
+                        <div className="font-semibold text-[#111827] mt-0.5">
                           {alert.plainEnglishTitle}
                         </div>
                         {alert.to && (
-                          <div className="font-mono text-[10px] text-slate-500 truncate mt-0.5">
+                          <div className="font-mono text-[10px] text-[#6B7280] truncate mt-0.5">
                             To: {alert.to}
                           </div>
                         )}
-                        <div className="text-[11px] text-slate-600 mt-1 line-clamp-2">
+                        <div className="text-[11px] text-[#4B5563] mt-1 line-clamp-2">
                           {alert.plainEnglishExplanation}
                         </div>
                         <div className="mt-2 flex items-center gap-3">
                           <button
                             type="button"
                             onClick={() => handleOpenDiagnosticFromAlert(alert)}
-                            className="text-[11px] font-semibold text-[#2463EB] hover:underline"
+                            className="text-[11px] font-semibold text-[#6366F1] hover:underline"
                           >
                             Run Diagnostic
                           </button>
@@ -1240,7 +1309,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleInspectSmtpLogFromAlert(alert)}
-                              className="text-[11px] font-semibold text-[#14263D] hover:underline"
+                              className="text-[11px] font-semibold text-[#111827] hover:underline"
                             >
                               Inspect Trace
                             </button>
@@ -1254,10 +1323,10 @@ export default function App() {
                         setNotificationsOpen(false);
                         setActiveNav('sms');
                       }}
-                      className="w-full text-left px-4 py-3 hover:bg-[#F3F6FA]"
+                      className="w-full text-left px-4 py-3 hover:bg-[#F8F9FC]"
                     >
-                      <div className="font-semibold text-[#14263D]">LOI-2025-004 SMS Pending Verification</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="font-semibold text-[#111827]">LOI-2025-004 SMS Pending Verification</div>
+                      <div className="text-[11px] text-[#6B7280] mt-0.5">
                         Apex Business Park received acceptance code via SMS.
                       </div>
                     </button>
@@ -1267,10 +1336,10 @@ export default function App() {
                         setNotificationsOpen(false);
                         setActiveNav('invoicing');
                       }}
-                      className="w-full text-left px-4 py-3 hover:bg-[#F3F6FA]"
+                      className="w-full text-left px-4 py-3 hover:bg-[#F8F9FC]"
                     >
-                      <div className="font-semibold text-[#14263D]">Invoice INV-01460 Awaiting Finance OTP</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="font-semibold text-[#111827]">Invoice INV-01460 Awaiting Finance OTP</div>
+                      <div className="text-[11px] text-[#6B7280] mt-0.5">
                         Sunrise Hospitals Group · ₹ 13.75 L pending issue.
                       </div>
                     </button>
@@ -1279,65 +1348,48 @@ export default function App() {
               )}
             </div>
 
-            {/* Active User Profile & Sign Out */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveNav('users')}
-                className="flex items-center gap-2.5 rounded-lg pl-2 pr-1.5 py-1 hover:bg-[#F3F6FA] transition-colors text-left"
-              >
-                {authSession.user?.photoURL ? (
-                  <img
-                    src={authSession.user.photoURL}
-                    alt={activeUser.name}
-                    width={32}
-                    height={32}
-                    referrerPolicy="no-referrer"
-                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
-                  />
-                ) : !avatarFailed ? (
-                  <img
-                    src={avatarImg}
-                    alt={activeUser.name}
-                    width={32}
-                    height={32}
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
-                  />
-                ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#14263D] text-xs font-bold text-white shrink-0">
-                    {activeUser.name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .join('')
-                      .slice(0, 2)}
-                  </div>
-                )}
-                <div className="hidden md:block leading-tight">
-                  <div className="text-xs font-semibold text-[#14263D] whitespace-nowrap">{activeUser.name}</div>
-                  <div className="text-[11px] text-slate-500 whitespace-nowrap">{activeUser.role}</div>
+            {/* Circular User Avatar */}
+            <button
+              type="button"
+              onClick={() => setActiveNav('users')}
+              title={`${activeUser.name} (${activeUser.role})`}
+              aria-label="Open user management"
+              className="rounded-full ring-2 ring-white shadow-xs hover:ring-[#E0E7FF] transition-all shrink-0"
+            >
+              {authSession.user?.photoURL ? (
+                <img
+                  src={authSession.user.photoURL}
+                  alt={activeUser.name}
+                  width={38}
+                  height={38}
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover"
+                />
+              ) : !avatarFailed ? (
+                <img
+                  src={avatarImg}
+                  alt={activeUser.name}
+                  width={38}
+                  height={38}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white">
+                  {activeUser.name
+                    .split(' ')
+                    .map((n) => n[0])
+                    .join('')
+                    .slice(0, 2)}
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void logoutErpSession();
-                }}
-                title="Sign out of Vinshar ERP"
-                aria-label="Sign out"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition-colors whitespace-nowrap shrink-0"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Sign Out</span>
-              </button>
-            </div>
+              )}
+            </button>
           </div>
         </header>
 
         {/* Active Module Viewport */}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-5 sm:px-7 pb-8 pt-1 max-w-[1440px] w-full mx-auto">
           {activeNav === 'dashboard' && (
             <DashboardView
               userName={activeUser.name}

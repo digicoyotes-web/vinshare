@@ -624,11 +624,37 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     if (deliveryMode === 'direct_api') {
       if (!directStatus?.configured) {
         setPreviewStep(false);
+        if (directStatus?.statusError === 'unauthorized') {
+          setErrorMsg('Your ERP session expired or was reset on the server.');
+          setErrorHint(
+            'Click Sign Out in the bottom-left sidebar, sign back in, and retry sending — your SMTP_PASS will be recognized immediately.'
+          );
+          return;
+        }
+        if (directStatus?.statusError === 'static_host') {
+          setErrorMsg('Direct Mail is unavailable on a static preview host.');
+          setErrorHint(
+            'Open your live Vercel deployment (where SMTP_PASS is set in Environment Variables) to send emails.'
+          );
+          return;
+        }
+        if (directStatus?.statusError === 'server_error') {
+          setErrorMsg(directStatus.errorMessage || 'Could not verify server Direct Mail status.');
+          setErrorHint(
+            'Check your server connection or redeploy your Vercel project and try again.'
+          );
+          return;
+        }
+        const hostName = typeof window !== 'undefined' ? window.location.hostname : '';
+        const isAiStudioPreview =
+          hostName.includes('run.app') || hostName.includes('aistudio') || hostName === 'localhost';
         setErrorMsg(
-          `Server-side Direct Mail for ${DEFAULT_SENDING_EMAIL} is not configured yet.`
+          `Server-side Direct Mail for ${DEFAULT_SENDING_EMAIL} is not configured on this host (${hostName || 'preview'}).`
         );
         setErrorHint(
-          `Add SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in Vercel → Settings → Environment Variables, then Redeploy (and test on your live Vercel URL, not the static preview).`
+          isAiStudioPreview
+            ? `Vercel Environment Variables (SMTP_PASS) only apply on your live Vercel URL — they are not shared with this AI Studio preview. Open your live Vercel URL (after pushing & clicking Redeploy) or switch to Gmail (Google Sign-In) / SMTP Server tab to send right now.`
+            : `Add SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in Vercel → Settings → Environment Variables (Production), then click Deployments → Redeploy.`
         );
         return;
       }
@@ -1501,6 +1527,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 className={`rounded-lg border px-4 py-3 ${
                   directStatus?.configured
                     ? 'border-emerald-200 bg-[#E8F5EE]/75'
+                    : directStatus?.statusError === 'unauthorized'
+                    ? 'border-amber-200 bg-amber-50/75'
                     : 'border-blue-200 bg-blue-50/60'
                 }`}
               >
@@ -1516,12 +1544,18 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                         ? 'Checking server-side Direct Mail status...'
                         : directStatus?.configured
                         ? `Direct Mail Ready · ${directStatus.fromEmail} (${directStatus.providerLabel})`
-                        : `Direct Mail from ${DEFAULT_SENDING_EMAIL} (No SMTP · No Google/Firebase Sign-In)`}
+                        : directStatus?.statusError === 'unauthorized'
+                        ? 'ERP Session Refresh Required — Please Sign Out & Sign Back In'
+                        : `Direct Mail from ${DEFAULT_SENDING_EMAIL} (Server-Side)`}
                     </div>
                     <p className="text-[11px] text-slate-600 leading-relaxed">
                       {directStatus?.configured
                         ? 'Emails and PDF attachments send directly from the server — no Google/Firebase sign-in popup required.'
-                        : `Add SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in Vercel → Settings → Environment Variables, then click Redeploy to send directly with zero sign-in popups.`}
+                        : directStatus?.statusError === 'unauthorized'
+                        ? directStatus.errorMessage ||
+                          'Your session expired on the server. Sign out from the bottom-left sidebar and sign back in to activate Direct Mail.'
+                        : directStatus?.errorMessage ||
+                          `Requires SMTP_PASS (16-char Google App Password for ${DEFAULT_SENDING_EMAIL}) or BREVO_API_KEY in this host's Environment Variables (note: Vercel env vars only run on your live Vercel URL after Redeploy, not in the AI Studio preview).`}
                     </p>
                   </div>
                 </div>

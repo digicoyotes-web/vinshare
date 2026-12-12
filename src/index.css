@@ -9,8 +9,10 @@
 
   body {
     font-family: var(--font-body);
-    background-color: #F3F6FA;
-    color: #14263D;
+    background-color: #F5F6FA;
+    color: #111827;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, .font-display {

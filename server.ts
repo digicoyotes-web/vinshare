@@ -23,10 +23,52 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const HMAC_SECRET =
-  process.env.SESSION_SECRET ||
-  process.env.SMS_SIGNING_SECRET ||
-  crypto.randomBytes(32).toString('hex');
+const FIREBASE_WEB_API_KEY: string = (() => {
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { apiKey?: string };
+      return String(parsed?.apiKey || '').trim();
+    }
+  } catch {
+    // Ignore missing firebase config
+  }
+  return '';
+})();
+
+function deriveServerHmacSecret(): string {
+  const explicit = String(
+    process.env.SESSION_SECRET || process.env.SMS_SIGNING_SECRET || ''
+  ).trim();
+  if (explicit) return explicit;
+
+  // Deterministic high-entropy fallback so all Vercel serverless instances
+  // verify the same ERP session tokens across cold starts without requiring
+  // a separate SESSION_SECRET env var.
+  const material = [
+    process.env.VERCEL_PROJECT_ID,
+    process.env.VERCEL_ORG_ID,
+    process.env.VERCEL_GIT_REPO_ID,
+    process.env.VERCEL_GIT_REPO_SLUG,
+    process.env.SMTP_PASS,
+    process.env.BREVO_API_KEY,
+    process.env.RESEND_API_KEY,
+    process.env.ERP_ADMIN_PASSWORD,
+    FIREBASE_WEB_API_KEY,
+  ]
+    .map((v) => String(v || '').trim())
+    .filter(Boolean);
+
+  if (material.length > 0) {
+    return crypto
+      .createHash('sha256')
+      .update(`vinshar-erp-hmac-v1|${material.join('|')}`)
+      .digest('hex');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const HMAC_SECRET = deriveServerHmacSecret();
 
 interface ServerAuthUser {
   id: string;
@@ -58,19 +100,6 @@ let claimedAdminRecord: ClaimedAdminRecord | null = (() => {
     // Ignore unreadable persisted admin auth file
   }
   return null;
-})();
-
-const FIREBASE_WEB_API_KEY: string = (() => {
-  try {
-    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { apiKey?: string };
-      return String(parsed?.apiKey || '').trim();
-    }
-  } catch {
-    // Ignore missing firebase config
-  }
-  return '';
 })();
 
 function getEnvAdminPassword(): string {
@@ -645,9 +674,10 @@ function isValidSmtpUser(user: string): boolean {
 function normalizeSmtpPassword(host: string, pass: string): string {
   const trimmed = (pass || '').trim();
   if (!trimmed) return '';
-  // Google App Passwords are displayed in 4-char space-separated groups (e.g. "abcd efgh ijkl mnop")
-  if (host.toLowerCase().includes('gmail') && /^[a-z0-9]{4}(\s+[a-z0-9]{4}){3}$/i.test(trimmed)) {
-    return trimmed.replace(/\s+/g, '');
+  // Google App Passwords are 16 alphanumeric chars often pasted with spaces (e.g. "abcd efgh ijkl mnop")
+  const compact = trimmed.replace(/\s+/g, '');
+  if (host.toLowerCase().includes('gmail') && /^[a-z0-9]{16}$/i.test(compact)) {
+    return compact;
   }
   return trimmed;
 }
@@ -2958,7 +2988,10 @@ export function createApiApp(): express.Express {
   // Live SMTP Mail Server Endpoints (Nodemailer) — All protected by requireAuth
   app.use('/api/email', requireAuth);
   app.get('/api/email/smtp-status', (_req, res) => {
-    const { diagnostics } = parseEnvSmtpState();
+    const { config: envConfig, diagnostics } = parseEnvSmtpState();
+    if (!isSmtpConfigured(runtimeSmtpConfig) && isSmtpConfigured(envConfig)) {
+      runtimeSmtpConfig = envConfig;
+    }
     res.json({
       configured: isSmtpConfigured(runtimeSmtpConfig),
       source: runtimeSmtpConfig.source,
@@ -3482,6 +3515,12 @@ export function createApiApp(): express.Express {
         fromName: directFromName,
         resendKey,
       };
+    }
+    if (!isSmtpConfigured(runtimeSmtpConfig)) {
+      const freshEnvSmtp = parseEnvSmtpState().config;
+      if (isSmtpConfigured(freshEnvSmtp)) {
+        runtimeSmtpConfig = freshEnvSmtp;
+      }
     }
     if (isSmtpConfigured(runtimeSmtpConfig)) {
       return {

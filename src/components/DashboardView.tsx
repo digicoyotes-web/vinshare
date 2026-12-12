@@ -1,19 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
-  ArrowUpRight,
+  ArrowUpDown,
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Clock,
+  ExternalLink,
   FileSignature,
   FileText,
-  IndianRupee,
+  Filter,
+  Pencil,
   Receipt,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
 import type {
   AgreementRecord,
@@ -49,8 +50,26 @@ interface DashboardViewProps {
 
 type PeriodFilter = 'fy26' | 'fy25' | 'all';
 type ChartViewMode = 'monthly' | 'client';
+type DonutMode = 'receivables' | 'pipeline';
+type LedgerCategoryFilter = 'all' | 'Invoice' | 'Active Site' | 'Proposal' | 'LOI' | 'overdue';
+type LedgerSortField = 'client' | 'reference' | 'category' | 'date' | 'amount' | 'status';
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+const FY_MONTH_ORDER = [3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2] as const;
 
 function parseIsoToLocalMidnight(iso: string): Date | null {
   if (!iso) return null;
@@ -63,15 +82,16 @@ function parseIsoToLocalMidnight(iso: string): Date | null {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-function getMonthBucketFromIso(iso: string): { sortKey: string; label: string } {
+function getMonthBucketFromIso(iso: string): { sortKey: string; label: string; shortMonth: string } {
   const d = parseIsoToLocalMidnight(iso);
-  if (!d) return { sortKey: '0000-00', label: 'Other' };
+  if (!d) return { sortKey: '0000-00', label: 'Other', shortMonth: 'Other' };
   const year = d.getFullYear();
   const monthIdx = d.getMonth();
   const mm = String(monthIdx + 1).padStart(2, '0');
   return {
     sortKey: `${year}-${mm}`,
     label: `${SHORT_MONTHS[monthIdx]} '${String(year).slice(-2)}`,
+    shortMonth: SHORT_MONTHS[monthIdx],
   };
 }
 
@@ -81,8 +101,33 @@ function formatAxisTickLabel(val: number, unit: 'Cr' | 'L'): string {
   return `₹ ${formatted} ${unit}`;
 }
 
+interface DonutSegment {
+  key: string;
+  label: string;
+  value: number;
+  displayValue: string;
+  pct: number;
+  color: string;
+  hatched?: boolean;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function describeArc(cx: number, cy: number, r: number, startAngle: number, endAngle: number) {
+  const safeEnd = Math.min(endAngle, startAngle + 359.2);
+  const start = polarToCartesian(cx, cy, r, safeEnd);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArcFlag = safeEnd - startAngle <= 180 ? '0' : '1';
+  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`;
+}
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
-  userName = 'Rohit Sharma',
   clients,
   proposals,
   lois,
@@ -94,10 +139,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('fy26');
   const [chartMode, setChartMode] = useState<ChartViewMode>('monthly');
-  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+  const [donutMode, setDonutMode] = useState<DonutMode>('receivables');
+  const [activeBarIdx, setActiveBarIdx] = useState<number | null>(null);
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerCategoryFilter>('all');
+  const [ledgerSortField, setLedgerSortField] = useState<LedgerSortField>('date');
+  const [ledgerSortDir, setLedgerSortDir] = useState<'asc' | 'desc'>('desc');
   const [lastUpdated, setLastUpdated] = useState<Date>(() => new Date());
 
-  // Update "Last updated" timestamp whenever any ERP table changes
   useEffect(() => {
     setLastUpdated(new Date());
   }, [clients, proposals, lois, agreements, projects, invoices]);
@@ -107,13 +155,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       lastUpdated.toLocaleTimeString('en-IN', {
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: true,
       }),
     [lastUpdated]
   );
 
-  // Single source of truth for client display names (eliminates duplicate client naming)
   const clientNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of clients) {
@@ -130,15 +176,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? 'FY 2026–27'
       : periodFilter === 'fy25'
         ? 'FY 2025–26'
-        : 'All Active Cycles';
+        : 'All Cycles';
 
-  // Filter invoices by active reporting cycle — shared by KPIs, Trend Chart, AND Receivables Ledger
+  // Single filtered invoice dataset driving KPIs, Cash Flow bars, Donut, and Ledger
   const filteredInvoices = useMemo(() => {
     if (periodFilter === 'all') return invoices;
     return invoices.filter((inv) => getIndianFinancialYearKey(inv.issueDate) === periodFilter);
   }, [invoices, periodFilter]);
 
   const metrics = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
     const totalClients = clients.length;
     const activeClients = clients.filter((c) => c.status === 'Active').length;
 
@@ -160,7 +209,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const executedAgreements = agreements.filter((a) => a.status === 'Executed');
     const executedAgreementsValue = executedAgreements.reduce((s, a) => s + a.annualValue, 0);
 
-    // Active projects backed by an Accepted LOI (not yet counted under an Executed Agreement)
     const executedAgreementIds = new Set(executedAgreements.map((a) => a.id));
     const acceptedLoiIds = new Set(acceptedLois.map((l) => l.id));
     const activeLoiProjects = projects.filter(
@@ -187,7 +235,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const readinessPct =
       totalChecklistAll > 0 ? Math.round((totalChecklistDone / totalChecklistAll) * 100) : 0;
 
-    // Unified billing & receivables math (identical across KPIs, Trend Chart, and Receivables Ledger)
     const totalBilled = filteredInvoices.reduce((s, i) => s + i.totalAmount, 0);
     const totalPaid = filteredInvoices.reduce((s, i) => s + i.paidAmount, 0);
     const totalTdsAndCredit = filteredInvoices.reduce(
@@ -199,6 +246,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const collectionRatePct = totalBilled > 0 ? Math.round((totalSettled / totalBilled) * 100) : 0;
     const openInvoicesCount = filteredInvoices.filter((i) => i.status !== 'Paid').length;
 
+    let overdueOutstanding = 0;
+    let pendingNotOverdue = 0;
+    for (const inv of filteredInvoices) {
+      const bal = Math.max(0, inv.totalAmount - inv.paidAmount - inv.tdsAmount - inv.creditNoteAmount);
+      if (bal <= 0) continue;
+      const due = parseIsoToLocalMidnight(inv.dueDate);
+      if (due && due.getTime() < today.getTime()) {
+        overdueOutstanding += bal;
+      } else {
+        pendingNotOverdue += bal;
+      }
+    }
+
     return {
       totalClients,
       activeClients,
@@ -207,6 +267,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       avgMarginPct,
       proposalPipelineAnnual,
       executedAgreementsCount: executedAgreements.length,
+      acceptedLoisCount: acceptedLois.length,
+      activeSitesCount: projects.filter((p) => p.closingStatus === 'Project Activated').length,
       contractBookValue,
       contractBookBreakdown,
       totalManpower,
@@ -216,141 +278,358 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       totalTdsAndCredit,
       totalSettled,
       totalOutstanding,
+      overdueOutstanding,
+      pendingNotOverdue,
       collectionRatePct,
       openInvoicesCount,
     };
   }, [clients, proposals, lois, agreements, projects, filteredInvoices]);
 
-  // Billing & Collection Trend bars — strictly derived from the EXACT same filteredInvoices!
+  // Cash Flow bars — strictly driven by filteredInvoices (full 12-month FY calendar or top clients)
   const revenueBars = useMemo(() => {
     if (chartMode === 'client') {
-      const byClient = new Map<string, { label: string; fullName: string; invoiced: number; settled: number }>();
+      const byClient = new Map<
+        string,
+        { label: string; fullName: string; invoiced: number; settled: number; pending: number }
+      >();
       for (const inv of filteredInvoices) {
         const canonicalName = resolveClientName(inv.clientId, inv.clientName);
         const key = inv.clientId || canonicalName;
         const shortLabel = canonicalName.split(' ').slice(0, 2).join(' ');
+        const settledAmt = inv.paidAmount + inv.tdsAmount + inv.creditNoteAmount;
         const current = byClient.get(key) || {
           label: shortLabel,
           fullName: canonicalName,
           invoiced: 0,
           settled: 0,
+          pending: 0,
         };
         current.invoiced += inv.totalAmount;
-        current.settled += inv.paidAmount + inv.tdsAmount + inv.creditNoteAmount;
+        current.settled += settledAmt;
+        current.pending = Math.max(0, current.invoiced - current.settled);
         byClient.set(key, current);
       }
       return Array.from(byClient.values())
         .sort((a, b) => b.invoiced - a.invoiced)
-        .slice(0, 6);
+        .slice(0, 8);
     }
 
-    const byMonth = new Map<string, { sortKey: string; label: string; fullName: string; invoiced: number; settled: number }>();
+    // Monthly mode: build full 12-month Indian FY grid when FY26 or FY25 selected
+    if (periodFilter === 'fy26' || periodFilter === 'fy25') {
+      const startYear = periodFilter === 'fy26' ? 2026 : 2025;
+      const buckets = new Map<
+        string,
+        { sortKey: string; label: string; fullName: string; invoiced: number; settled: number; pending: number }
+      >();
+      for (const mIdx of FY_MONTH_ORDER) {
+        const year = mIdx >= 3 ? startYear : startYear + 1;
+        const mm = String(mIdx + 1).padStart(2, '0');
+        const key = `${year}-${mm}`;
+        buckets.set(key, {
+          sortKey: key,
+          label: SHORT_MONTHS[mIdx],
+          fullName: `${SHORT_MONTHS[mIdx]} ${year}`,
+          invoiced: 0,
+          settled: 0,
+          pending: 0,
+        });
+      }
+      for (const inv of filteredInvoices) {
+        const b = getMonthBucketFromIso(inv.issueDate);
+        const entry = buckets.get(b.sortKey);
+        if (entry) {
+          const settledAmt = inv.paidAmount + inv.tdsAmount + inv.creditNoteAmount;
+          entry.invoiced += inv.totalAmount;
+          entry.settled += settledAmt;
+          entry.pending = Math.max(0, entry.invoiced - entry.settled);
+        }
+      }
+      return Array.from(buckets.values());
+    }
+
+    const byMonth = new Map<
+      string,
+      { sortKey: string; label: string; fullName: string; invoiced: number; settled: number; pending: number }
+    >();
     for (const inv of filteredInvoices) {
       const bucket = getMonthBucketFromIso(inv.issueDate);
+      const settledAmt = inv.paidAmount + inv.tdsAmount + inv.creditNoteAmount;
       const current = byMonth.get(bucket.sortKey) || {
         sortKey: bucket.sortKey,
         label: bucket.label,
         fullName: bucket.label,
         invoiced: 0,
         settled: 0,
+        pending: 0,
       };
       current.invoiced += inv.totalAmount;
-      current.settled += inv.paidAmount + inv.tdsAmount + inv.creditNoteAmount;
+      current.settled += settledAmt;
+      current.pending = Math.max(0, current.invoiced - current.settled);
       byMonth.set(bucket.sortKey, current);
     }
 
-    const sorted = Array.from(byMonth.values()).sort((a, b) =>
-      a.sortKey.localeCompare(b.sortKey)
-    );
-    // Keep up to the latest 6 months for clean readability
-    return sorted.slice(-6);
-  }, [chartMode, filteredInvoices, clientNameById]);
+    return Array.from(byMonth.values())
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+      .slice(-12);
+  }, [chartMode, filteredInvoices, periodFilter, clientNameById]);
+
+  // Default highlight index: highest billed bar so the stacked purple+coral visual + tooltip is immediately legible
+  const defaultHighlightedIdx = useMemo(() => {
+    let bestIdx = -1;
+    let bestVal = 0;
+    revenueBars.forEach((bar, idx) => {
+      if (bar.invoiced > bestVal) {
+        bestVal = bar.invoiced;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx >= 0 ? bestIdx : 0;
+  }, [revenueBars]);
+
+  const highlightedBarIdx =
+    activeBarIdx !== null && activeBarIdx < revenueBars.length
+      ? activeBarIdx
+      : defaultHighlightedIdx;
 
   const axisScale = useMemo(() => {
-    const maxVal = Math.max(...revenueBars.map((b) => Math.max(b.invoiced, b.settled)), 1);
+    const maxVal = Math.max(...revenueBars.map((b) => b.invoiced), 1);
     return computeNiceAxisTicks(maxVal);
   }, [revenueBars]);
 
-  const pipelineStages = useMemo(() => {
-    const items = [
-      { label: 'Active Proposals', count: proposals.length, target: 'proposals' as NavModuleId, tone: 'bg-[#2463EB]' },
-      { label: 'Accepted LOIs', count: lois.filter((l) => l.status === 'Accepted').length, target: 'loi' as NavModuleId, tone: 'bg-indigo-600' },
-      { label: 'Executed Agreements', count: agreements.filter((a) => a.status === 'Executed').length, target: 'agreements' as NavModuleId, tone: 'bg-sky-600' },
-      { label: 'Active Sites', count: projects.filter((p) => p.closingStatus === 'Project Activated').length, target: 'projects' as NavModuleId, tone: 'bg-emerald-600' },
-    ];
-    const maxCount = Math.max(...items.map((i) => i.count), 1);
-    return items.map((i) => ({ ...i, widthPct: Math.max(18, Math.round((i.count / maxCount) * 100)) }));
-  }, [proposals, lois, agreements, projects]);
+  // Donut Chart Segments (Receivables Breakdown vs Pipeline Stages)
+  const donutSegments = useMemo<DonutSegment[]>(() => {
+    if (donutMode === 'pipeline') {
+      const activeSites = metrics.activeSitesCount;
+      const executed = metrics.executedAgreementsCount;
+      const pendingProposals = Math.max(0, metrics.activeProposals + metrics.acceptedLoisCount);
+      const total = Math.max(1, activeSites + executed + pendingProposals);
+      return [
+        {
+          key: 'sites',
+          label: 'Active Sites',
+          value: activeSites,
+          displayValue: String(activeSites),
+          pct: Math.round((activeSites / total) * 100),
+          color: '#59C479',
+        },
+        {
+          key: 'agreements',
+          label: 'Executed MSAs',
+          value: executed,
+          displayValue: String(executed),
+          pct: Math.round((executed / total) * 100),
+          color: '#FA9189',
+        },
+        {
+          key: 'pipeline',
+          label: 'Proposals & LOIs',
+          value: pendingProposals,
+          displayValue: String(pendingProposals),
+          pct: Math.max(0, 100 - Math.round((activeSites / total) * 100) - Math.round((executed / total) * 100)),
+          color: '#9CA3AF',
+          hatched: true,
+        },
+      ];
+    }
 
-  // Active Commercial Records — fixed LOI row (value + date, never payment terms) & unified client names
-  const liveFeed = useMemo(() => {
-    const entries: Array<{
+    const total = Math.max(1, metrics.totalBilled);
+    const settledPct = Math.round((metrics.totalSettled / total) * 100);
+    const overduePct = Math.round((metrics.overdueOutstanding / total) * 100);
+    const pendingPct = Math.max(0, 100 - settledPct - overduePct);
+
+    return [
+      {
+        key: 'settled',
+        label: 'Settled',
+        value: metrics.totalSettled,
+        displayValue: formatInrCompact(metrics.totalSettled),
+        pct: settledPct,
+        color: '#59C479',
+      },
+      {
+        key: 'overdue',
+        label: 'Overdue',
+        value: metrics.overdueOutstanding,
+        displayValue: formatInrCompact(metrics.overdueOutstanding),
+        pct: overduePct,
+        color: '#FA9189',
+      },
+      {
+        key: 'pending',
+        label: 'Upcoming Due',
+        value: metrics.pendingNotOverdue,
+        displayValue: formatInrCompact(metrics.pendingNotOverdue),
+        pct: pendingPct,
+        color: '#9CA3AF',
+        hatched: true,
+      },
+    ];
+  }, [donutMode, metrics]);
+
+  // Compute SVG donut arc geometry
+  const donutArcs = useMemo(() => {
+    const positive = donutSegments.filter((s) => s.value > 0);
+    const total = positive.reduce((acc, s) => acc + s.value, 0);
+    if (total <= 0) return [];
+    const gapDeg = positive.length > 1 ? 8 : 0;
+    let cursor = 35; // visual start angle matching reference aesthetic
+    return positive.map((seg) => {
+      const rawSweep = (seg.value / total) * 360;
+      const sweep = Math.max(12, rawSweep - gapDeg);
+      const startAngle = cursor;
+      const endAngle = cursor + sweep;
+      const midAngle = startAngle + sweep / 2;
+      cursor += rawSweep;
+      return {
+        ...seg,
+        startAngle,
+        endAngle,
+        midAngle,
+      };
+    });
+  }, [donutSegments]);
+
+  // Unified Commercial & Billing Ledger Table (replaces scattered feed cards with crisp Invento-style table)
+  const ledgerRows = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const rows: Array<{
       id: string;
-      type: string;
-      title: string;
-      meta: string;
+      clientName: string;
+      subtitle: string;
+      reference: string;
+      category: 'Invoice' | 'Active Site' | 'Proposal' | 'LOI';
+      isoDate: string;
+      formattedDate: string;
+      amount: number;
+      statusLabel: string;
+      statusTone: 'green' | 'amber' | 'rose';
+      isOverdue: boolean;
       target: NavModuleId;
-      tone: string;
+      projectId?: string;
     }> = [];
 
-    const p0 = proposals[0];
-    if (p0) {
-      const v0 = p0.versions.find((v) => v.version === p0.currentVersion) || p0.versions[0];
-      entries.push({
-        id: `feed-${p0.id}`,
-        type: 'Proposal',
-        title: `${p0.reference} · ${resolveClientName(p0.clientId, p0.siteName)}`,
-        meta: `${v0?.status || 'Active'} · ${formatInrCompact(v0?.annualContractValue || 0)}/yr · ${v0?.grossMarginPct.toFixed(1) || '0'}% margin`,
-        target: 'proposals',
-        tone: 'text-[#2463EB] bg-blue-50',
-      });
-    }
-
-    const l0 = lois[0];
-    if (l0) {
-      entries.push({
-        id: `feed-${l0.id}`,
-        type: 'LOI',
-        title: `${l0.reference} · ${resolveClientName(l0.clientId, l0.clientName)}`,
-        meta: `${l0.status} · ${formatInrCompact(l0.loiValueAnnual)}/yr · ${formatDateDdMmmYyyy(l0.issueDate)}`,
-        target: 'loi',
-        tone: 'text-indigo-700 bg-indigo-50',
-      });
-    }
-
-    const prj0 = projects[0];
-    if (prj0) {
-      const done = prj0.checklist.filter((c) => c.completed).length;
-      entries.push({
-        id: `feed-${prj0.id}`,
-        type: 'Site',
-        title: `${prj0.code} · ${resolveClientName(prj0.clientId, prj0.clientName)}`,
-        meta: `${prj0.closingStatus} · ${done}/${prj0.checklist.length} checks · ${prj0.approvedManpower} staff`,
-        target: 'projects',
-        tone: 'text-emerald-700 bg-emerald-50',
-      });
-    }
-
-    const pendingInv = filteredInvoices.find((i) => i.status !== 'Paid') || filteredInvoices[0];
-    if (pendingInv) {
-      const dueBalance = Math.max(
-        0,
-        pendingInv.totalAmount - pendingInv.paidAmount - pendingInv.tdsAmount - pendingInv.creditNoteAmount
-      );
-      entries.push({
-        id: `feed-${pendingInv.id}`,
-        type: 'Invoice',
-        title: `${pendingInv.invoiceNumber} · ${resolveClientName(pendingInv.clientId, pendingInv.clientName)}`,
-        meta: `${pendingInv.status} · ${formatInrCompact(dueBalance > 0 ? dueBalance : pendingInv.totalAmount)} · Due ${formatDateDdMmmYyyy(pendingInv.dueDate)}`,
+    for (const inv of filteredInvoices) {
+      const bal = Math.max(0, inv.totalAmount - inv.paidAmount - inv.tdsAmount - inv.creditNoteAmount);
+      const due = parseIsoToLocalMidnight(inv.dueDate);
+      const isOverdue = Boolean(bal > 0 && due && due.getTime() < today.getTime());
+      rows.push({
+        id: `inv-${inv.id}`,
+        clientName: resolveClientName(inv.clientId, inv.clientName),
+        subtitle: bal > 0 ? `Balance ${formatInrCompact(bal)}` : 'Reconciled in full',
+        reference: inv.invoiceNumber,
+        category: 'Invoice',
+        isoDate: inv.dueDate,
+        formattedDate: formatDateDdMmmYyyy(inv.dueDate),
+        amount: inv.totalAmount,
+        statusLabel: isOverdue ? 'Overdue' : inv.status === 'Paid' ? 'Settled' : inv.status,
+        statusTone: isOverdue ? 'rose' : inv.status === 'Paid' ? 'green' : 'amber',
+        isOverdue,
         target: 'invoicing',
-        tone: pendingInv.status === 'Paid' ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50',
       });
     }
 
-    return entries;
-  }, [proposals, lois, projects, filteredInvoices, clientNameById]);
+    for (const prj of projects) {
+      const done = prj.checklist.filter((c) => c.completed).length;
+      const mobDate = parseIsoToLocalMidnight(prj.mobilizationDate);
+      const isOverdue = Boolean(
+        prj.closingStatus !== 'Project Activated' && mobDate && mobDate.getTime() < today.getTime()
+      );
+      rows.push({
+        id: `prj-${prj.id}`,
+        clientName: resolveClientName(prj.clientId, prj.clientName),
+        subtitle: `${prj.approvedManpower} staff · ${done}/${prj.checklist.length} readiness checks`,
+        reference: prj.code,
+        category: 'Active Site',
+        isoDate: prj.mobilizationDate,
+        formattedDate: formatDateDdMmmYyyy(prj.mobilizationDate),
+        amount: prj.annualValue,
+        statusLabel:
+          prj.closingStatus === 'Project Activated'
+            ? 'Active'
+            : isOverdue
+              ? 'Overdue'
+              : 'Mobilizing',
+        statusTone:
+          prj.closingStatus === 'Project Activated' ? 'green' : isOverdue ? 'rose' : 'amber',
+        isOverdue,
+        target: 'projects',
+        projectId: prj.id,
+      });
+    }
 
-  // Scheduled Deadlines — explicitly flags past-due dates as OVERDUE in red vs Upcoming
+    for (const prop of proposals) {
+      const v = prop.versions.find((ver) => ver.version === prop.currentVersion) || prop.versions[0];
+      rows.push({
+        id: `prop-${prop.id}`,
+        clientName: resolveClientName(prop.clientId, prop.siteName),
+        subtitle: `${v?.grossMarginPct.toFixed(1) || '0'}% gross margin · v${prop.currentVersion}`,
+        reference: prop.reference,
+        category: 'Proposal',
+        isoDate: v?.createdAt || '',
+        formattedDate: formatDateDdMmmYyyy(v?.createdAt || ''),
+        amount: v?.annualContractValue || 0,
+        statusLabel: v?.status || 'Draft',
+        statusTone: v?.status === 'Approved' ? 'green' : v?.status === 'Rejected' ? 'rose' : 'amber',
+        isOverdue: false,
+        target: 'proposals',
+      });
+    }
+
+    for (const loi of lois) {
+      rows.push({
+        id: `loi-${loi.id}`,
+        clientName: resolveClientName(loi.clientId, loi.clientName),
+        subtitle: `Issued ${formatDateDdMmmYyyy(loi.issueDate)}`,
+        reference: loi.reference,
+        category: 'LOI',
+        isoDate: loi.issueDate,
+        formattedDate: formatDateDdMmmYyyy(loi.issueDate),
+        amount: loi.loiValueAnnual,
+        statusLabel: loi.status,
+        statusTone: loi.status === 'Accepted' ? 'green' : 'amber',
+        isOverdue: false,
+        target: 'loi',
+      });
+    }
+
+    const filtered = rows.filter((row) => {
+      if (ledgerFilter === 'all') return true;
+      if (ledgerFilter === 'overdue') return row.isOverdue;
+      return row.category === ledgerFilter;
+    });
+
+    const dir = ledgerSortDir === 'asc' ? 1 : -1;
+    return filtered.sort((a, b) => {
+      switch (ledgerSortField) {
+        case 'client':
+          return a.clientName.localeCompare(b.clientName) * dir;
+        case 'reference':
+          return a.reference.localeCompare(b.reference) * dir;
+        case 'category':
+          return a.category.localeCompare(b.category) * dir;
+        case 'amount':
+          return (a.amount - b.amount) * dir;
+        case 'status':
+          return a.statusLabel.localeCompare(b.statusLabel) * dir;
+        case 'date':
+        default:
+          return a.isoDate.localeCompare(b.isoDate) * dir;
+      }
+    });
+  }, [filteredInvoices, projects, proposals, lois, ledgerFilter, ledgerSortField, ledgerSortDir, clientNameById]);
+
+  const toggleSort = (field: LedgerSortField) => {
+    if (ledgerSortField === field) {
+      setLedgerSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setLedgerSortField(field);
+      setLedgerSortDir('desc');
+    }
+  };
+
+  // Scheduled Deadlines — explicitly flags Overdue items in red vs Upcoming
   const deadlineGroups = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -419,16 +698,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       );
     }
 
-    const overdue = items
-      .filter((item) => item.isOverdue)
-      .sort((a, b) => a.isoDate.localeCompare(b.isoDate));
-    const upcoming = items
-      .filter((item) => !item.isOverdue)
-      .sort((a, b) => a.isoDate.localeCompare(b.isoDate));
-
     return {
-      overdue: overdue.slice(0, 3),
-      upcoming: upcoming.slice(0, Math.max(2, 4 - Math.min(overdue.length, 2))),
+      overdue: items
+        .filter((i) => i.isOverdue)
+        .sort((a, b) => a.isoDate.localeCompare(b.isoDate))
+        .slice(0, 4),
+      upcoming: items
+        .filter((i) => !i.isOverdue)
+        .sort((a, b) => a.isoDate.localeCompare(b.isoDate))
+        .slice(0, 4),
     };
   }, [invoices, projects, agreements, clientNameById]);
 
@@ -436,528 +714,762 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       label: 'Contract Book',
       value: formatInrCompact(metrics.contractBookValue),
-      sub: metrics.contractBookBreakdown,
-      icon: FileSignature,
+      delta: `${metrics.executedAgreementsCount} MSAs`,
+      deltaPositive: true,
+      caption: metrics.contractBookBreakdown,
       target: 'agreements' as NavModuleId,
-      accent: 'text-[#2463EB] bg-blue-50',
-      ariaLabel: 'View executed agreements and active contract book',
     },
     {
       label: 'Billed Revenue',
       value: formatInrCompact(metrics.totalBilled),
-      sub: `${filteredInvoices.length} invoices · ${periodLabel}`,
-      icon: Receipt,
+      delta: `${metrics.collectionRatePct}% settled`,
+      deltaPositive: metrics.collectionRatePct >= 50,
+      caption: `${filteredInvoices.length} tax invoices · ${periodLabel}`,
       target: 'invoicing' as NavModuleId,
-      accent: 'text-emerald-700 bg-emerald-50',
-      ariaLabel: 'View invoicing and billing ledger',
     },
     {
       label: 'Pending Collections',
       value: formatInrCompact(metrics.totalOutstanding),
-      sub: `${metrics.collectionRatePct}% settled · ${metrics.openInvoicesCount} open`,
-      icon: IndianRupee,
+      delta: metrics.openInvoicesCount > 0 ? `${metrics.openInvoicesCount} open` : 'All settled',
+      deltaPositive: metrics.openInvoicesCount === 0,
+      caption: `TDS & credits adjusted: ${formatInrCompact(metrics.totalTdsAndCredit)}`,
       target: 'payments' as NavModuleId,
-      accent: 'text-amber-700 bg-amber-50',
-      ariaLabel: 'View pending collections and payment receipts',
     },
     {
-      label: 'Proposal Pipeline',
-      value: formatInrCompact(metrics.proposalPipelineAnnual),
-      sub: `${metrics.activeProposals} active · ${metrics.avgMarginPct.toFixed(1)}% avg margin`,
-      icon: FileText,
-      target: 'proposals' as NavModuleId,
-      accent: 'text-indigo-700 bg-indigo-50',
-      ariaLabel: 'View commercial proposals and cost sheets',
-    },
-    {
-      label: 'Mobilization Ready',
-      value: `${metrics.readinessPct}%`,
-      sub: `${metrics.totalManpower} staff · ${projects.length} sites`,
-      icon: ClipboardCheck,
+      label: 'Deployed Manpower',
+      value: `${metrics.totalManpower}`,
+      delta: `${metrics.readinessPct}% ready`,
+      deltaPositive: metrics.readinessPct >= 75,
+      caption: `${projects.length} active sites · ${metrics.activeClients}/${metrics.totalClients} clients`,
       target: 'projects' as NavModuleId,
-      accent: 'text-sky-700 bg-sky-50',
-      ariaLabel: 'View project handover and mobilization status',
-    },
-    {
-      label: 'Client Accounts',
-      value: `${metrics.activeClients}/${metrics.totalClients}`,
-      sub: `${metrics.executedAgreementsCount} executed MSAs`,
-      icon: Building2,
-      target: 'clients' as NavModuleId,
-      accent: 'text-slate-700 bg-slate-100',
-      ariaLabel: 'View client directory and leads',
     },
   ];
 
-  const firstName = userName.split(' ')[0] || 'Admin';
+  const activeBar = revenueBars[highlightedBarIdx] || null;
 
   return (
-    <div className="space-y-6">
-      {/* Executive Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#14263D]">
-            Executive Overview
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-            <span>Welcome back, {firstName}</span>
-            <span className="text-slate-300">·</span>
-            <span>Vinshar Facility Management ERP</span>
-            <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Reconciled live
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1 text-slate-500 tabular-nums">
-              <Clock className="h-3 w-3 text-slate-400" />
-              Last updated {lastUpdatedLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={periodFilter}
-            onChange={(e) => setPeriodFilter(e.target.value as PeriodFilter)}
-            aria-label="Filter dashboard reporting cycle"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#14263D] focus:border-[#2463EB] focus:outline-none"
-          >
-            <option value="fy26">FY 2026–27</option>
-            <option value="fy25">FY 2025–26</option>
-            <option value="all">All Active Cycles</option>
-          </select>
-
+    <div className="space-y-5">
+      {/* Tier 1: 4-Column Crisp White KPI Stat Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {kpiCards.map((card) => (
           <button
+            key={card.label}
             type="button"
-            onClick={() => onNavigate('site_survey')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#14263D] hover:bg-slate-50 transition-colors whitespace-nowrap"
+            onClick={() => onNavigate(card.target)}
+            className="group cursor-pointer text-left rounded-2xl bg-white border border-[#ECEEF2] px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#C7D2FE] hover:shadow-[0_4px_14px_rgba(99,102,241,0.08)] transition-all focus:outline-none focus:ring-2 focus:ring-[#6366F1]/25"
           >
-            <ClipboardCheck className="h-3.5 w-3.5 text-[#2463EB]" />
-            New Site Survey
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[#6B7280] group-hover:text-[#374151] transition-colors">
+                {card.label}
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+                  card.deltaPositive
+                    ? 'bg-[#ECFDF5] text-[#15803D]'
+                    : 'bg-[#FEF2F2] text-[#DC2626]'
+                }`}
+              >
+                {card.delta}
+              </span>
+            </div>
+            <div className="mt-2.5 font-display text-[26px] sm:text-[28px] font-bold tracking-tight text-[#111827] tabular-nums leading-none">
+              {card.value}
+            </div>
+            <div className="mt-2 text-[11px] text-[#9CA3AF] truncate" title={card.caption}>
+              {card.caption}
+            </div>
           </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('proposals')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#14263D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E3A5F] transition-colors whitespace-nowrap"
-          >
-            New Proposal
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Primary KPI Strip (all 6 cards clickable with clear hover feedback) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <button
-              key={card.label}
-              type="button"
-              onClick={() => onNavigate(card.target)}
-              aria-label={card.ariaLabel}
-              className="group cursor-pointer text-left rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-[#2463EB]/60 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#2463EB]/30"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.accent}`}>
-                  <Icon className="h-4 w-4" />
+      {/* Tier 2: 12-Column Visual Analytics Split (Cash Flow Striped Bar Chart + Segmented Donut) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Cash Flow Striped Bar Chart */}
+        <div className="lg:col-span-8 rounded-2xl bg-white border border-[#ECEEF2] p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-[16px] font-semibold text-[#111827]">
+                  Cash Flow
+                </h2>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1 text-[#15803D] font-medium">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Reconciled live
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">Updated {lastUpdatedLabel}</span>
                 </div>
-                <ArrowUpRight className="h-4 w-4 text-slate-300 group-hover:text-[#2463EB] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </div>
-              <div className="mt-3 text-[11px] font-medium text-slate-500">{card.label}</div>
-              <div className="mt-0.5 text-lg font-bold tracking-tight text-[#14263D] tabular-nums">
-                {card.value}
-              </div>
-              <div className="mt-1 text-[11px] text-slate-500 leading-snug line-clamp-2" title={card.sub}>
-                {card.sub}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Primary Analytical Row — 1 col mobile, 2 cols laptop, 12-col wide desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-5">
-        {/* Billing & Collection Performance Chart */}
-        <div className="lg:col-span-2 xl:col-span-5 rounded-xl border border-slate-200 bg-white p-5 flex flex-col">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-[#14263D]">Billing &amp; Collection Trend</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {chartMode === 'monthly'
-                  ? `Monthly invoiced vs settled · ${periodLabel}`
-                  : `Top client billing vs settled · ${periodLabel}`}
-              </p>
-            </div>
-
-            <div className="inline-flex rounded-lg border border-slate-200 bg-[#F3F6FA] p-0.5 text-[11px] font-medium shrink-0">
-              <button
-                type="button"
-                onClick={() => setChartMode('monthly')}
-                className={`rounded-md px-2.5 py-1 transition-colors whitespace-nowrap ${
-                  chartMode === 'monthly'
-                    ? 'bg-white text-[#14263D] shadow-xs font-semibold'
-                    : 'text-slate-500 hover:text-[#14263D]'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartMode('client')}
-                className={`rounded-md px-2.5 py-1 transition-colors whitespace-nowrap ${
-                  chartMode === 'client'
-                    ? 'bg-white text-[#14263D] shadow-xs font-semibold'
-                    : 'text-slate-500 hover:text-[#14263D]'
-                }`}
-              >
-                By Client
-              </button>
-            </div>
-          </div>
-
-          {/* Reconciled Chart Summary Legend — always prefixed with ₹ and matched to Receivables Ledger */}
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px]">
-            <div className="flex flex-wrap items-center gap-4 text-slate-600">
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#14263D]" />
-                Invoiced ({formatInrCompact(metrics.totalBilled)})
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#2463EB]" />
-                Settled ({metrics.collectionRatePct}%)
-              </span>
-            </div>
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              Scale: ₹ {axisScale.unit}
-            </span>
-          </div>
-
-          {/* Clean Bar Chart with Round Y-Axis Steps */}
-          {revenueBars.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-slate-200 bg-[#F3F6FA]/50 py-14 text-xs text-slate-500">
-              No invoices recorded for {periodLabel}.
-            </div>
-          ) : (
-            <div className="relative flex-1 min-h-[210px] pt-3">
-              {/* Y-Axis Gridlines */}
-              <div className="absolute inset-x-0 top-3 bottom-7 flex flex-col justify-between pointer-events-none">
-                {axisScale.ticks.map((tick) => (
-                  <div key={tick} className="flex items-center gap-2">
-                    <span className="w-12 text-right text-[10px] text-slate-400 tabular-nums shrink-0">
-                      {formatAxisTickLabel(tick, axisScale.unit)}
-                    </span>
-                    <div className="flex-1 border-t border-dashed border-slate-100" />
-                  </div>
-                ))}
               </div>
 
-              {/* Bars */}
-              <div className="relative z-10 h-full pl-14 pr-2 flex items-end justify-between gap-2.5 pb-7 pt-1">
-                {revenueBars.map((bar, idx) => {
-                  const invPct = Math.max(4, Math.min(100, (bar.invoiced / axisScale.maxValue) * 100));
-                  const recPct =
-                    bar.settled > 0
-                      ? Math.max(4, Math.min(100, (bar.settled / axisScale.maxValue) * 100))
-                      : 0;
-                  const isHovered = hoveredBarIdx === idx;
-                  return (
-                    <div
-                      key={`${bar.label}-${idx}`}
-                      onMouseEnter={() => setHoveredBarIdx(idx)}
-                      onMouseLeave={() => setHoveredBarIdx(null)}
-                      className="relative flex-1 flex flex-col items-center h-[168px] justify-end group"
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Inline Legend matching reference */}
+                <div className="flex items-center gap-3.5 text-xs text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#FA9189]" />
+                    Pending
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#9C9EFB]" />
+                    Settled
+                  </span>
+                </div>
+
+                <span className="hidden sm:block h-4 w-px bg-[#E5E7EB]" />
+
+                {/* Period & View Selectors */}
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <select
+                      value={periodFilter}
+                      onChange={(e) => {
+                        setPeriodFilter(e.target.value as PeriodFilter);
+                        setActiveBarIdx(null);
+                      }}
+                      aria-label="Select financial year"
+                      className="appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-3 pr-7 py-1.5 text-xs font-medium text-[#374151] hover:border-[#D1D5DB] focus:border-[#6366F1] focus:outline-none cursor-pointer"
                     >
-                      {isHovered && (
-                        <div className="absolute -top-11 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-lg bg-[#14263D] px-2.5 py-1.5 text-[10px] text-white shadow-lg pointer-events-none">
-                          <div className="font-semibold">{bar.fullName}</div>
-                          <div className="text-slate-200 tabular-nums">
-                            Invoiced {formatInrCompact(bar.invoiced)} · Settled {formatInrCompact(bar.settled)}
-                          </div>
-                        </div>
-                      )}
-                      <div className="w-full h-full flex items-end justify-center gap-1">
-                        <div
-                          style={{ height: `${invPct}%` }}
-                          className="w-3 sm:w-3.5 rounded-t bg-[#14263D] group-hover:bg-[#1E3A5F] transition-all"
-                        />
-                        <div
-                          style={{ height: `${recPct}%` }}
-                          className="w-3 sm:w-3.5 rounded-t bg-[#2463EB] group-hover:bg-blue-500 transition-all"
-                        />
-                      </div>
-                      <span className="absolute -bottom-6 text-[10px] font-medium text-slate-500 truncate max-w-[68px]">
-                        {bar.label}
+                      <option value="fy26">FY 2026–27</option>
+                      <option value="fy25">FY 2025–26</option>
+                      <option value="all">All Cycles</option>
+                    </select>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#9CA3AF] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+
+                  <div className="relative">
+                    <select
+                      value={chartMode}
+                      onChange={(e) => {
+                        setChartMode(e.target.value as ChartViewMode);
+                        setActiveBarIdx(null);
+                      }}
+                      aria-label="Select chart grouping"
+                      className="appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-3 pr-7 py-1.5 text-xs font-medium text-[#374151] hover:border-[#D1D5DB] focus:border-[#6366F1] focus:outline-none cursor-pointer"
+                    >
+                      <option value="monthly">Monthly</option>
+                      <option value="client">By Client</option>
+                    </select>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#9CA3AF] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Chart Canvas */}
+            {revenueBars.length === 0 || metrics.totalBilled === 0 ? (
+              <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E5E7EB] bg-[#F9FAFB] py-16 text-center">
+                <p className="text-xs font-medium text-[#6B7280]">
+                  No tax invoices recorded for {periodLabel}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('invoicing')}
+                  className="mt-3 rounded-xl bg-[#111827] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] transition-colors"
+                >
+                  Open Invoicing
+                </button>
+              </div>
+            ) : (
+              <div className="relative mt-6 pt-2">
+                {/* Floating Callout Tooltip for Active Bar */}
+                {activeBar && activeBar.invoiced > 0 && (
+                  <div className="mb-3 sm:mb-0 sm:absolute sm:right-2 sm:top-1 z-20 inline-flex sm:flex flex-col gap-1 rounded-xl border border-[#E6E8EE] bg-white px-3.5 py-2.5 shadow-[0_6px_20px_rgba(15,23,42,0.07)] text-xs pointer-events-none">
+                    <div className="text-[11px] font-semibold text-[#111827] mb-0.5">
+                      {activeBar.fullName}
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="inline-flex items-center gap-1.5 text-[#6B7280]">
+                        <span className="h-2 w-2 rounded-full bg-[#9C9EFB]" />
+                        Settled
+                      </span>
+                      <span className="font-semibold text-[#111827] tabular-nums">
+                        {formatInrCompact(activeBar.settled)}
                       </span>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Receivables Ledger — Driven by exact same filteredInvoices & properly spaced */}
-        <div className="xl:col-span-4 rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[#14263D]">Receivables Ledger</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Collection settlement · {periodLabel}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('payments')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2463EB] hover:underline whitespace-nowrap shrink-0"
-              >
-                Payments
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {/* Progress Bar */}
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-medium text-slate-600">Settlement Rate</span>
-                <span className="font-bold text-[#14263D] tabular-nums">
-                  {metrics.collectionRatePct}%
-                </span>
-              </div>
-              <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  style={{ width: `${Math.min(100, metrics.collectionRatePct)}%` }}
-                  className="h-full rounded-full bg-[#2463EB] transition-all"
-                />
-              </div>
-            </div>
-
-            {/* Key Billing Figures — unified ₹ Lakh/Crore formatting & zero bottom clipping */}
-            <div className="mt-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-[#F3F6FA] px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-500">Total Billed</div>
-                  <div className="text-[11px] text-slate-400">
-                    {filteredInvoices.length} tax invoices ({periodLabel})
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="inline-flex items-center gap-1.5 text-[#6B7280]">
+                        <span className="h-2 w-2 rounded-full bg-[#FA9189]" />
+                        Pending
+                      </span>
+                      <span className="font-semibold text-[#111827] tabular-nums">
+                        {formatInrCompact(activeBar.pending)}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="text-sm font-bold text-[#14263D] tabular-nums whitespace-nowrap">
-                  {formatInrCompact(metrics.totalBilled)}
-                </div>
-              </div>
+                )}
 
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50/70 border border-emerald-100 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-emerald-800">Collected &amp; Settled</div>
-                  <div className="text-[11px] text-emerald-700/80">
-                    {metrics.collectionRatePct}% reconciled ({formatInrCompact(metrics.totalPaid)} cash)
-                  </div>
-                </div>
-                <div className="text-sm font-bold text-emerald-800 tabular-nums whitespace-nowrap">
-                  {formatInrCompact(metrics.totalSettled)}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-amber-50/70 border border-amber-100 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-amber-900">Net Outstanding</div>
-                  <div className="text-[11px] text-amber-800/80">
-                    TDS &amp; credits adjusted: {formatInrCompact(metrics.totalTdsAndCredit)}
-                  </div>
-                </div>
-                <div className="text-sm font-bold text-amber-900 tabular-nums whitespace-nowrap">
-                  {formatInrCompact(metrics.totalOutstanding)}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('invoicing')}
-            className="w-full rounded-lg border border-slate-200 bg-[#F3F6FA] px-3 py-2 text-xs font-semibold text-[#14263D] hover:bg-slate-100 transition-colors flex items-center justify-center gap-1.5"
-          >
-            <Receipt className="h-3.5 w-3.5 text-[#2463EB]" />
-            Open Invoicing &amp; Billing ({metrics.openInvoicesCount} open)
-          </button>
-        </div>
-
-        {/* Commercial Pipeline — renamed "View Pipeline" & non-wrapping */}
-        <div className="xl:col-span-3 rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[#14263D]">Commercial Pipeline</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Lifecycle conversion stages</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('proposals')}
-                className="text-xs font-semibold text-[#2463EB] hover:underline whitespace-nowrap shrink-0"
-              >
-                View Pipeline
-              </button>
-            </div>
-
-            <div className="mt-5 space-y-3.5">
-              {pipelineStages.map((stage) => (
-                <button
-                  key={stage.label}
-                  type="button"
-                  onClick={() => onNavigate(stage.target)}
-                  className="w-full text-left group"
+                <svg
+                  viewBox="0 0 680 245"
+                  className="w-full h-[230px] sm:h-[248px] overflow-visible"
+                  role="img"
+                  aria-label={`Cash flow billing chart for ${periodLabel}`}
                 >
-                  <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-                    <span className="font-medium text-slate-700 group-hover:text-[#2463EB] transition-colors truncate">
-                      {stage.label}
-                    </span>
-                    <span className="font-bold text-[#14263D] tabular-nums shrink-0">
-                      {stage.count}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      style={{ width: `${stage.widthPct}%` }}
-                      className={`h-full rounded-full ${stage.tone} transition-all`}
-                    />
-                  </div>
-                </button>
-              ))}
-            </div>
+                  <defs>
+                    <pattern
+                      id="vinsharBarStripes"
+                      width="10"
+                      height="4"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect width="10" height="4" fill="#ECEEF4" />
+                      <line
+                        x1="0"
+                        y1="2"
+                        x2="10"
+                        y2="2"
+                        stroke="#D3D7E2"
+                        strokeWidth="1.4"
+                      />
+                    </pattern>
+                    <pattern
+                      id="vinsharBarStripesHover"
+                      width="10"
+                      height="4"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect width="10" height="4" fill="#E3E6F0" />
+                      <line
+                        x1="0"
+                        y1="2"
+                        x2="10"
+                        y2="2"
+                        stroke="#BFC5D6"
+                        strokeWidth="1.4"
+                      />
+                    </pattern>
+                  </defs>
+
+                  {/* Horizontal Y-Axis Gridlines */}
+                  {axisScale.ticks.map((tick, idx) => {
+                    const topY = 18;
+                    const bottomY = 206;
+                    const stepCount = Math.max(1, axisScale.ticks.length - 1);
+                    const y = topY + (idx / stepCount) * (bottomY - topY);
+                    return (
+                      <g key={tick}>
+                        <text
+                          x={48}
+                          y={y + 3.5}
+                          textAnchor="end"
+                          className="fill-[#9CA3AF] text-[10px] tabular-nums"
+                          style={{ fontFamily: 'var(--font-mono)' }}
+                        >
+                          {formatAxisTickLabel(tick, axisScale.unit)}
+                        </text>
+                        <line
+                          x1={58}
+                          y1={y}
+                          x2={672}
+                          y2={y}
+                          stroke={idx === axisScale.ticks.length - 1 ? '#E5E7EB' : '#F1F2F6'}
+                          strokeWidth="1"
+                        />
+                      </g>
+                    );
+                  })}
+
+                  {/* Bars */}
+                  {revenueBars.map((bar, idx) => {
+                    const chartLeft = 64;
+                    const chartWidth = 602;
+                    const chartTop = 18;
+                    const chartBottom = 206;
+                    const chartHeight = chartBottom - chartTop;
+                    const slotW = chartWidth / revenueBars.length;
+                    const barW = Math.min(34, Math.max(16, slotW * 0.56));
+                    const x = chartLeft + idx * slotW + (slotW - barW) / 2;
+
+                    const totalRatio = Math.min(1, bar.invoiced / axisScale.maxValue);
+                    const barH = bar.invoiced > 0 ? Math.max(14, totalRatio * chartHeight) : 6;
+                    const barY = chartBottom - barH;
+
+                    const settledRatio = bar.invoiced > 0 ? bar.settled / bar.invoiced : 0;
+                    const settledH = Math.round(barH * settledRatio);
+                    const pendingH = Math.max(0, barH - settledH);
+                    const isHighlighted = idx === highlightedBarIdx && bar.invoiced > 0;
+
+                    return (
+                      <g
+                        key={`${bar.label}-${idx}`}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setActiveBarIdx(idx)}
+                        onClick={() => setActiveBarIdx(idx)}
+                      >
+                        {/* Invisible wide hit zone for effortless hover */}
+                        <rect
+                          x={chartLeft + idx * slotW}
+                          y={chartTop}
+                          width={slotW}
+                          height={chartHeight + 28}
+                          fill="transparent"
+                        />
+
+                        {isHighlighted ? (
+                          <>
+                            {/* Settled bottom segment (periwinkle indigo) */}
+                            {settledH > 0 && (
+                              <rect
+                                x={x}
+                                y={chartBottom - settledH}
+                                width={barW}
+                                height={settledH}
+                                rx={pendingH === 0 ? 4 : 0}
+                                fill="#9C9EFB"
+                              />
+                            )}
+                            {/* Pending top segment (soft coral) */}
+                            {pendingH > 0 && (
+                              <rect
+                                x={x}
+                                y={barY}
+                                width={barW}
+                                height={pendingH}
+                                rx={4}
+                                fill="#FA9189"
+                              />
+                            )}
+                            {/* Crisp top cap accent */}
+                            <line
+                              x1={x}
+                              y1={barY + 1}
+                              x2={x + barW}
+                              y2={barY + 1}
+                              stroke={pendingH > 0 ? '#E87269' : '#7C7FF2'}
+                              strokeWidth="2"
+                            />
+                            {settledH > 0 && pendingH > 0 && (
+                              <line
+                                x1={x}
+                                y1={chartBottom - settledH}
+                                x2={x + barW}
+                                y2={chartBottom - settledH}
+                                stroke="#7C7FF2"
+                                strokeWidth="1.5"
+                              />
+                            )}
+                          </>
+                        ) : (
+                          <rect
+                            x={x}
+                            y={barY}
+                            width={barW}
+                            height={barH}
+                            rx={3}
+                            fill={
+                              bar.invoiced > 0
+                                ? 'url(#vinsharBarStripes)'
+                                : '#F1F2F6'
+                            }
+                          />
+                        )}
+
+                        <text
+                          x={x + barW / 2}
+                          y={228}
+                          textAnchor="middle"
+                          className={
+                            isHighlighted
+                              ? 'fill-[#111827] text-[11px] font-semibold'
+                              : 'fill-[#6B7280] text-[11px] font-normal'
+                          }
+                        >
+                          {bar.label.length > 9 ? `${bar.label.slice(0, 8)}…` : bar.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            )}
           </div>
 
-          <div className="rounded-lg bg-[#F3F6FA] px-3.5 py-2.5 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">Approved Proposals</span>
-            <span className="font-bold text-[#14263D] tabular-nums">
-              {metrics.approvedProposalsCount} / {metrics.activeProposals}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Operational Row — 1 col mobile, 2 cols tablet/laptop, 3 cols wide desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {/* Active Commercial Records */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-sm font-bold text-[#14263D]">Active Commercial Records</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Latest proposals, LOIs &amp; billing</p>
+          <div className="mt-3 pt-3 border-t border-[#F3F4F6] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
+            <div className="flex flex-wrap items-center gap-3 tabular-nums">
+              <span>
+                Billed:{' '}
+                <strong className="font-semibold text-[#111827]">
+                  {formatInrCompact(metrics.totalBilled)}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Settled:{' '}
+                <strong className="font-semibold text-[#15803D]">
+                  {formatInrCompact(metrics.totalSettled)} ({metrics.collectionRatePct}%)
+                </strong>
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('reports')}
-              className="text-xs font-semibold text-[#2463EB] hover:underline whitespace-nowrap shrink-0"
+              onClick={() => onNavigate('payments')}
+              className="text-xs font-medium text-[#6366F1] hover:text-[#4F46E5] transition-colors whitespace-nowrap"
             >
-              Reports
+              View Payments Ledger
             </button>
           </div>
+        </div>
 
-          <div className="space-y-2.5">
-            {liveFeed.map((item) => (
+        {/* Right: Segmented Donut Alerts Card */}
+        <div className="lg:col-span-4 rounded-2xl bg-white border border-[#ECEEF2] p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-[16px] font-semibold text-[#111827]">
+              {donutMode === 'receivables' ? 'Billing Alerts' : 'Pipeline Split'}
+            </h2>
+            <div className="inline-flex rounded-xl bg-[#F4F5F8] p-0.5 text-[11px] font-medium">
               <button
-                key={item.id}
                 type="button"
-                onClick={() => onNavigate(item.target)}
-                className="w-full text-left flex items-start justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2.5 hover:border-slate-200 hover:bg-[#F3F6FA]/70 transition-colors"
+                onClick={() => setDonutMode('receivables')}
+                className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  donutMode === 'receivables'
+                    ? 'bg-white text-[#111827] shadow-xs font-semibold'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide shrink-0 ${item.tone}`}
-                    >
-                      {item.type}
-                    </span>
-                    <span className="text-xs font-semibold text-[#14263D] truncate">
-                      {item.title}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-500 truncate">{item.meta}</div>
+                Billing
+              </button>
+              <button
+                type="button"
+                onClick={() => setDonutMode('pipeline')}
+                className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  donutMode === 'pipeline'
+                    ? 'bg-white text-[#111827] shadow-xs font-semibold'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
+              >
+                Pipeline
+              </button>
+            </div>
+          </div>
+
+          {/* Crisp SVG Segmented Donut with Hatched Arc */}
+          <div className="my-4 flex items-center justify-center">
+            <svg
+              viewBox="0 0 210 210"
+              className="h-[196px] w-[196px]"
+              role="img"
+              aria-label="Receivables and pipeline status breakdown"
+            >
+              <defs>
+                <pattern
+                  id="vinsharDonutHatch"
+                  width="7"
+                  height="7"
+                  patternTransform="rotate(45 0 0)"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <rect width="7" height="7" fill="#E6E7EF" />
+                  <line x1="0" y1="0" x2="0" y2="7" stroke="#A8AEBF" strokeWidth="2.5" />
+                </pattern>
+              </defs>
+
+              {donutArcs.length === 0 ? (
+                <circle
+                  cx={105}
+                  cy={105}
+                  r={66}
+                  fill="none"
+                  stroke="#ECEEF4"
+                  strokeWidth={24}
+                />
+              ) : (
+                donutArcs.map((arc) => {
+                  const pathD = describeArc(105, 105, 66, arc.startAngle, arc.endAngle);
+                  const labelPos = polarToCartesian(105, 105, 44, arc.midAngle);
+                  return (
+                    <g key={arc.key}>
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke={arc.hatched ? 'url(#vinsharDonutHatch)' : arc.color}
+                        strokeWidth={24}
+                        strokeLinecap="butt"
+                      />
+                      {arc.pct >= 7 && (
+                        <text
+                          x={labelPos.x}
+                          y={labelPos.y + 4}
+                          textAnchor="middle"
+                          className="fill-[#111827] text-[11px] font-semibold tabular-nums"
+                        >
+                          {arc.pct}%
+                        </text>
+                      )}
+                    </g>
+                  );
+                })
+              )}
+            </svg>
+          </div>
+
+          {/* 3-Column Bottom Legend matching reference */}
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#F3F4F6]">
+            {donutSegments.map((seg) => (
+              <button
+                key={seg.key}
+                type="button"
+                onClick={() =>
+                  onNavigate(
+                    donutMode === 'pipeline'
+                      ? seg.key === 'sites'
+                        ? 'projects'
+                        : seg.key === 'agreements'
+                          ? 'agreements'
+                          : 'proposals'
+                      : seg.key === 'settled'
+                        ? 'payments'
+                        : 'invoicing'
+                  )
+                }
+                className="text-center rounded-xl py-1.5 px-1 hover:bg-[#F8F9FC] transition-colors"
+              >
+                <div className="inline-flex items-center justify-center gap-1.5 text-[11px] text-[#6B7280] whitespace-nowrap">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: seg.color }}
+                  />
+                  <span className="truncate">{seg.label}</span>
                 </div>
-                <ArrowUpRight className="h-4 w-4 text-slate-300 shrink-0 mt-0.5" />
+                <div className="mt-1 font-display text-[15px] font-bold text-[#111827] tabular-nums truncate">
+                  {seg.displayValue}
+                </div>
               </button>
             ))}
           </div>
         </div>
+      </div>
 
-        {/* Site Mobilization Progress */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-sm font-bold text-[#14263D]">Site Mobilization</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Handover readiness across {projects.length} active sites
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('projects')}
-              className="text-xs font-semibold text-[#2463EB] hover:underline whitespace-nowrap shrink-0"
-            >
-              Manage
-            </button>
+      {/* Tier 3: Full-Width Clean White Commercial & Billing Ledger Table */}
+      <div className="rounded-2xl bg-white border border-[#ECEEF2] shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-[16px] font-semibold text-[#111827]">
+              Commercial &amp; Billing Ledger
+            </h2>
           </div>
 
-          <div className="space-y-3">
-            {projects.map((prj) => {
-              const done = prj.checklist.filter((c) => c.completed).length;
-              const pct =
-                prj.checklist.length > 0 ? Math.round((done / prj.checklist.length) * 100) : 0;
-              return (
-                <button
-                  key={prj.id}
-                  type="button"
-                  onClick={() => onOpenProjectSite(prj.id)}
-                  className="w-full text-left rounded-lg border border-slate-100 p-3 hover:border-[#2463EB]/40 hover:bg-[#F3F6FA]/60 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#14263D] truncate">
-                      {resolveClientName(prj.clientId, prj.clientName)}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#2463EB] tabular-nums shrink-0">
-                      {pct}%
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex items-center justify-between text-[11px] text-slate-500 gap-2">
-                    <span className="truncate font-mono">{prj.code}</span>
-                    <span className="inline-flex items-center gap-1 shrink-0 tabular-nums">
-                      <Users className="h-3 w-3" />
-                      {prj.approvedManpower} staff · {formatInrCompact(prj.annualValue)}/yr
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      style={{ width: `${pct}%` }}
-                      className={`h-full rounded-full ${
-                        pct === 100 ? 'bg-emerald-600' : 'bg-[#2463EB]'
-                      }`}
-                    />
-                  </div>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filter Control */}
+            <div className="relative">
+              <Filter className="h-3.5 w-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={ledgerFilter}
+                onChange={(e) => setLedgerFilter(e.target.value as LedgerCategoryFilter)}
+                aria-label="Filter commercial ledger records"
+                className="appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-8 pr-7 py-1.5 text-xs font-medium text-[#374151] hover:border-[#D1D5DB] focus:border-[#6366F1] focus:outline-none cursor-pointer"
+              >
+                <option value="all">Filter: All ({ledgerRows.length})</option>
+                <option value="Invoice">Invoices</option>
+                <option value="Active Site">Active Sites</option>
+                <option value="Proposal">Proposals</option>
+                <option value="LOI">LOIs</option>
+                <option value="overdue">Overdue Only</option>
+              </select>
+              <ChevronDown className="h-3.5 w-3.5 text-[#9CA3AF] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('site_survey')}
+              className="rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] transition-colors whitespace-nowrap"
+            >
+              New Survey
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('invoicing')}
+              className="rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#F9FAFB] transition-colors whitespace-nowrap"
+            >
+              See All
+            </button>
           </div>
         </div>
 
-        {/* Scheduled Deadlines — Overdue flagged in Red vs Upcoming */}
-        <div className="md:col-span-2 xl:col-span-1 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[760px]">
+            <thead>
+              <tr className="bg-[#F9FAFB] border-y border-[#F0F1F5] text-[12px] font-medium text-[#6B7280]">
+                <th className="py-3 pl-6 pr-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('client')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors"
+                  >
+                    Client / Account
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 px-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('reference')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors"
+                  >
+                    Reference
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 px-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('category')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors"
+                  >
+                    Category
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 px-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('date')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors"
+                  >
+                    Date / Due
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('amount')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors ml-auto"
+                  >
+                    Value
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 px-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('status')}
+                    className="inline-flex items-center gap-1.5 hover:text-[#111827] transition-colors"
+                  >
+                    Status
+                    <ArrowUpDown className="h-3 w-3 text-[#9CA3AF]" />
+                  </button>
+                </th>
+                <th className="py-3 pl-3 pr-6 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F3F4F6] text-[13px]">
+              {ledgerRows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#6B7280]">
+                    No commercial records match this filter.
+                  </td>
+                </tr>
+              ) : (
+                ledgerRows.slice(0, 8).map((row) => {
+                  const Icon =
+                    row.category === 'Invoice'
+                      ? Receipt
+                      : row.category === 'Active Site'
+                        ? Building2
+                        : row.category === 'Proposal'
+                          ? FileText
+                          : FileSignature;
+                  return (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-[#F9FAFB]/80 transition-colors group"
+                    >
+                      <td className="py-3.5 pl-6 pr-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F8] text-[#4B5563] shrink-0">
+                            <Icon className="h-4 w-4" strokeWidth={1.8} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-medium text-[#111827] truncate max-w-[230px]">
+                              {row.clientName}
+                            </div>
+                            <div className="text-[11px] text-[#9CA3AF] truncate max-w-[230px]">
+                              {row.subtitle}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-3 font-mono text-xs text-[#4B5563] whitespace-nowrap">
+                        {row.reference}
+                      </td>
+                      <td className="py-3.5 px-3 text-xs text-[#4B5563] whitespace-nowrap">
+                        {row.category}
+                      </td>
+                      <td className="py-3.5 px-3 font-mono text-xs text-[#4B5563] tabular-nums whitespace-nowrap">
+                        {row.formattedDate}
+                      </td>
+                      <td className="py-3.5 px-3 text-right font-semibold text-[#111827] tabular-nums whitespace-nowrap">
+                        {formatInrCompact(row.amount)}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                            row.statusTone === 'green'
+                              ? 'bg-[#ECFDF5] text-[#15803D]'
+                              : row.statusTone === 'rose'
+                                ? 'bg-[#FEF2F2] text-[#DC2626]'
+                                : 'bg-[#FFFBEB] text-[#B45309]'
+                          }`}
+                        >
+                          {row.statusLabel}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(row.target)}
+                            title={`Open ${row.category}`}
+                            aria-label={`Open ${row.reference}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6E8EE] bg-white text-[#4B5563] hover:border-[#C7D2FE] hover:text-[#4F46E5] transition-colors"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (row.projectId) {
+                                onOpenProjectSite(row.projectId);
+                              } else {
+                                onNavigate(row.target);
+                              }
+                            }}
+                            title={row.projectId ? 'Open Site Portal' : 'View module'}
+                            aria-label={`View ${row.reference}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6E8EE] bg-white text-[#4B5563] hover:border-[#C7D2FE] hover:text-[#4F46E5] transition-colors"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Tier 4: Compact Deadlines & Signed Field Portal QR */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div className="xl:col-span-5 rounded-2xl bg-white border border-[#ECEEF2] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
-              <h2 className="text-sm font-bold text-[#14263D]">Scheduled Deadlines</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="font-display text-[15px] font-semibold text-[#111827]">
+                Scheduled Deadlines
+              </h2>
+              <p className="text-xs text-[#6B7280] mt-0.5">
                 Overdue actions &amp; upcoming milestones
               </p>
             </div>
-            <CalendarClock className="h-4 w-4 text-slate-400 shrink-0" />
+            <CalendarClock className="h-4 w-4 text-[#9CA3AF] shrink-0" />
           </div>
 
           <div className="space-y-3">
             {deadlineGroups.overdue.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#DC2626]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#DC2626]">
                   <AlertCircle className="h-3.5 w-3.5" />
                   Overdue ({deadlineGroups.overdue.length})
                 </div>
@@ -966,18 +1478,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigate(item.target)}
-                    className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2.5 hover:bg-rose-50 transition-colors"
+                    className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-rose-200/80 bg-rose-50/50 px-3.5 py-2.5 hover:bg-rose-50 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-rose-950 truncate">
                         {item.label}
                       </div>
-                      <div className="text-[11px] text-rose-800/80 truncate mt-0.5">
+                      <div className="text-[11px] text-rose-700/80 truncate mt-0.5">
                         {item.sub}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block rounded bg-[#DC2626] px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      <span className="inline-block rounded-md bg-[#DC2626] px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums">
                         Overdue · {item.daysDiff}d
                       </span>
                       <div className="text-[10px] font-mono text-rose-700 mt-0.5 tabular-nums">
@@ -991,8 +1503,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {deadlineGroups.upcoming.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#2463EB]" />
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6B7280]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#6366F1]" />
                   Upcoming ({deadlineGroups.upcoming.length})
                 </div>
                 {deadlineGroups.upcoming.map((item) => (
@@ -1000,21 +1512,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigate(item.target)}
-                    className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2.5 hover:border-slate-200 hover:bg-[#F3F6FA]/70 transition-colors"
+                    className="w-full text-left flex items-center justify-between gap-3 rounded-xl border border-[#F0F1F5] bg-[#F9FAFB]/70 px-3.5 py-2.5 hover:border-[#E5E7EB] hover:bg-[#F9FAFB] transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#14263D] truncate">
+                      <div className="text-xs font-semibold text-[#111827] truncate">
                         {item.label}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <div className="text-[11px] text-[#6B7280] truncate mt-0.5">
                         {item.sub}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block rounded bg-[#F3F6FA] px-2 py-0.5 text-[11px] font-mono font-semibold text-[#14263D] tabular-nums">
+                      <span className="inline-block rounded-md bg-white border border-[#E6E8EE] px-2 py-0.5 text-[11px] font-mono font-medium text-[#111827] tabular-nums">
                         {item.formattedDate}
                       </span>
-                      <div className="text-[10px] text-slate-400 mt-0.5 tabular-nums">
+                      <div className="text-[10px] text-[#9CA3AF] mt-0.5 tabular-nums">
                         {item.daysDiff === 0 ? 'Due today' : `In ${item.daysDiff}d`}
                       </div>
                     </div>
@@ -1024,16 +1536,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
 
             {deadlineGroups.overdue.length === 0 && deadlineGroups.upcoming.length === 0 && (
-              <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-[#E5E7EB] py-8 text-center text-xs text-[#6B7280]">
                 All billing &amp; mobilization milestones are up to date.
               </div>
             )}
           </div>
         </div>
+
+        <div className="xl:col-span-7 flex flex-col">
+          <DashboardQrWidget projects={projects} onOpenSitePortal={onOpenProjectSite} />
+        </div>
       </div>
 
-      {/* Signed Site Quick-Access Field Portal QR Widget */}
-      <DashboardQrWidget projects={projects} onOpenSitePortal={onOpenProjectSite} />
+      {/* Subtle Quick-Action Footer Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#9CA3AF]">
+        <div className="inline-flex items-center gap-2">
+          <Clock className="h-3.5 w-3.5" />
+          <span>Vinshar Facility Management ERP · Live reconciled figures</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => onNavigate('proposals')}
+            className="inline-flex items-center gap-1 font-medium text-[#4B5563] hover:text-[#111827] transition-colors"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            New Proposal
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="font-medium text-[#4B5563] hover:text-[#111827] transition-colors"
+          >
+            Reports &amp; Analytics
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

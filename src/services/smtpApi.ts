@@ -831,29 +831,78 @@ export interface DirectMailStatusDto {
   providerLabel: string;
   fromEmail: string;
   fromName: string;
+  statusError?: 'unauthorized' | 'static_host' | 'server_error';
+  errorMessage?: string;
 }
 
 export async function fetchDirectMailStatus(): Promise<DirectMailStatusDto> {
-  const res = await fetch('/api/email/direct-status', {
-    headers: { ...getAuthHeaders() },
-  });
-  const data = (await res.json().catch(() => ({}))) as Partial<DirectMailStatusDto>;
-  if (!res.ok || typeof data.configured !== 'boolean') {
+  try {
+    const res = await fetch('/api/email/direct-status', {
+      headers: { ...getAuthHeaders() },
+    });
+    const data = (await res.json().catch(() => ({}))) as Partial<DirectMailStatusDto> & {
+      message?: string;
+      error?: string;
+    };
+
+    if (res.status === 401) {
+      return {
+        configured: false,
+        provider: 'none',
+        providerLabel: 'Session Expired',
+        fromEmail: DEFAULT_SENDING_EMAIL,
+        fromName: 'Vinshar Facility Management ERP',
+        statusError: 'unauthorized',
+        errorMessage:
+          data.message || 'Your ERP session expired or refreshed on the server. Please sign out and sign back in.',
+      };
+    }
+
+    if (res.status === 404 || res.status === 405) {
+      return {
+        configured: false,
+        provider: 'none',
+        providerLabel: 'Static Preview Host',
+        fromEmail: DEFAULT_SENDING_EMAIL,
+        fromName: 'Vinshar Facility Management ERP',
+        statusError: 'static_host',
+        errorMessage:
+          'This URL is a static preview without a live backend API. Open your deployed Vercel site to send emails.',
+      };
+    }
+
+    if (!res.ok || typeof data.configured !== 'boolean') {
+      return {
+        configured: false,
+        provider: 'none',
+        providerLabel: 'Server Error',
+        fromEmail: DEFAULT_SENDING_EMAIL,
+        fromName: 'Vinshar Facility Management ERP',
+        statusError: 'server_error',
+        errorMessage:
+          data.message || data.error || `Could not check server Direct Mail status (HTTP ${res.status}).`,
+      };
+    }
+
+    return {
+      configured: data.configured,
+      provider: data.provider || 'none',
+      providerLabel: data.providerLabel || 'Direct HTTPS Mail',
+      fromEmail: data.fromEmail || DEFAULT_SENDING_EMAIL,
+      fromName: data.fromName || 'Vinshar Facility Management ERP',
+    };
+  } catch (err) {
     return {
       configured: false,
       provider: 'none',
-      providerLabel: 'Not Configured',
+      providerLabel: 'Connection Failed',
       fromEmail: DEFAULT_SENDING_EMAIL,
       fromName: 'Vinshar Facility Management ERP',
+      statusError: 'server_error',
+      errorMessage:
+        err instanceof Error ? err.message : 'Unable to reach the ERP mail backend.',
     };
   }
-  return {
-    configured: data.configured,
-    provider: data.provider || 'none',
-    providerLabel: data.providerLabel || 'Direct HTTPS Mail',
-    fromEmail: data.fromEmail || DEFAULT_SENDING_EMAIL,
-    fromName: data.fromName || 'Vinshar Facility Management ERP',
-  };
 }
 
 export async function sendEmailViaDirectApi(

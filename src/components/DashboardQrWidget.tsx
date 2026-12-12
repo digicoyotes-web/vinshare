@@ -126,21 +126,21 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+    <div className="h-full rounded-2xl border border-[#ECEEF2] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 h-full">
         {/* Left: Site Selector & Field Portal Context */}
         <div className="flex-1 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-[#2463EB] shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#6366F1] shrink-0">
                 <QrCode className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-semibold text-[#14263D]">
+                <h2 className="font-display text-[15px] font-semibold text-[#111827]">
                   Site Quick-Access Field Portal QR
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Signed per-site QR link for authenticated supervisors — login is required before site details open.
+                <p className="text-xs text-[#6B7280]">
+                  Signed per-site QR link for authenticated supervisors.
                 </p>
               </div>
             </div>
@@ -150,7 +150,7 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
                 value={selectedProject.id}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
                 aria-label="Select site for Field Portal QR code"
-                className="w-full sm:w-72 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#14263D] focus:border-[#2463EB] focus:outline-none"
+                className="w-full sm:w-64 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] focus:border-[#6366F1] focus:outline-none"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -161,41 +161,41 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-[#F3F6FA] p-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-[#F0F1F5] bg-[#F9FAFB] p-3.5 text-xs">
             <div className="flex items-start gap-2 min-w-0">
-              <MapPin className="h-4 w-4 text-[#2463EB] shrink-0 mt-0.5" />
+              <MapPin className="h-4 w-4 text-[#6366F1] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-[11px] text-slate-500">Assigned Site</div>
-                <div className="font-semibold text-[#14263D] truncate" title={selectedProject.siteName}>
+                <div className="text-[11px] text-[#6B7280]">Assigned Site</div>
+                <div className="font-semibold text-[#111827] truncate" title={selectedProject.siteName}>
                   {selectedProject.siteName}
                 </div>
               </div>
             </div>
 
             <div className="flex items-start gap-2 min-w-0">
-              <Users className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+              <Users className="h-4 w-4 text-[#15803D] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-[11px] text-slate-500">Ops Manager &amp; Strength</div>
-                <div className="font-semibold text-[#14263D] truncate tabular-nums">
+                <div className="text-[11px] text-[#6B7280]">Ops Manager &amp; Strength</div>
+                <div className="font-semibold text-[#111827] truncate tabular-nums">
                   {selectedProject.opsManager} · {selectedProject.approvedManpower} Staff
                 </div>
               </div>
             </div>
 
             <div className="flex items-start gap-2 min-w-0">
-              <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0 mt-0.5" />
+              <ShieldCheck className="h-4 w-4 text-[#4F46E5] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-[11px] text-slate-500">Mobilization Status</div>
-                <div className="font-semibold text-[#14263D] truncate tabular-nums">
+                <div className="text-[11px] text-[#6B7280]">Mobilization Status</div>
+                <div className="font-semibold text-[#111827] truncate tabular-nums">
                   {selectedProject.closingStatus} ({completedChecks}/{totalChecks})
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex-1 min-w-[200px] flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-[11px] text-slate-600">
-              <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex-1 min-w-[180px] flex items-center gap-2 rounded-xl border border-[#E6E8EE] bg-[#F9FAFB] px-3 py-1.5 font-mono text-[11px] text-[#4B5563]">
+              <Lock className="h-3.5 w-3.5 text-[#15803D] shrink-0" />
               <span className="truncate">
                 {portalUrl || (tokenLoading ? 'Generating signed site token...' : 'Sign in to issue signed portal link')}
               </span>
@@ -205,17 +205,17 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
                 type="button"
                 onClick={handleCopyLink}
                 disabled={!portalUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] transition-colors disabled:opacity-50 whitespace-nowrap"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-[#15803D]" />
                     Copied
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copy Link
+                    Copy
                   </>
                 )}
               </button>
@@ -223,42 +223,42 @@ export const DashboardQrWidget: React.FC<DashboardQrWidgetProps> = ({
                 type="button"
                 onClick={handleDownloadQrPng}
                 disabled={!qrDataUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#14263D] hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] transition-colors disabled:opacity-50 whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
-                Download QR PNG
+                QR PNG
               </button>
               <button
                 type="button"
                 onClick={() => onOpenSitePortal(selectedProject.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2463EB] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#111827] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Open Site Portal
+                Open Portal
               </button>
             </div>
           </div>
         </div>
 
         {/* Right: Scannable QR Badge */}
-        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-[#F3F6FA] p-3.5 shrink-0 self-center lg:self-stretch">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#F0F1F5] bg-[#F9FAFB] p-3.5 shrink-0 self-center lg:self-stretch">
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
               alt={`Signed QR Code for ${selectedProject.code} site portal`}
-              width={128}
-              height={128}
-              className="h-32 w-32 rounded-lg bg-white p-1.5 border border-slate-200"
+              width={120}
+              height={120}
+              className="h-28 w-28 rounded-xl bg-white p-1.5 border border-[#ECEEF2]"
             />
           ) : (
-            <div className="h-32 w-32 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-slate-400">
-              {tokenLoading ? 'Signing...' : 'Generating QR...'}
+            <div className="h-28 w-28 rounded-xl bg-white border border-[#ECEEF2] flex items-center justify-center text-xs text-[#9CA3AF]">
+              {tokenLoading ? 'Signing...' : 'Generating...'}
             </div>
           )}
-          <div className="mt-2 text-[11px] font-mono font-semibold text-[#14263D] tabular-nums">
+          <div className="mt-2 text-[11px] font-mono font-semibold text-[#111827] tabular-nums">
             {selectedProject.code}
           </div>
-          <div className="text-[10px] text-slate-500">Signed Token · Login Required</div>
+          <div className="text-[10px] text-[#6B7280]">Signed · Login Required</div>
         </div>
       </div>
     </div>
